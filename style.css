@@ -80,3 +80,33 @@ img{display:block;max-width:100%;height:auto;background:#1f45e0}
 @media(max-width:760px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.hero{grid-template-columns:minmax(0,1fr);gap:0}.hero figure{order:-1}.hero:not(.body) figure{margin-inline-start:40px}.hero figure svg{max-height:210px}.facts dd{font-size:25px}.list>li{flex-wrap:wrap}.chart{height:230px}}
 @media(prefers-reduced-motion:no-preference){button{transition:filter .15s}.rest{animation:up .2s}@keyframes up{from{transform:translateY(20px)}}}
+/* صالتي والجدول الخاص */
+label[hidden]{display:none}
+.btn.ghost,.band .ghost{background:#ffffff26;color:#fff}
+.bl{color:#dbe2ff}
+.togs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:10px}
+.tog{position:relative;display:grid;justify-items:start;align-content:center;gap:0;min-height:62px;padding:8px 14px;padding-inline-end:46px;text-align:start;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;line-height:1.4}
+.tog small{font-weight:400}
+.tog::after{content:"";position:absolute;inset-inline-end:14px;top:calc(50% - 11px);width:22px;height:22px;border:2px solid var(--soft);border-radius:6px;display:grid;place-items:center;font-size:14px;line-height:1;color:#fff}
+.tog[aria-pressed=true],.sec.tint .tog[aria-pressed=true]{border-color:var(--blue);background:light-dark(#eef2ff,#1b2456)}
+.tog[aria-pressed=true]::after{content:"✓";background:var(--blue);border-color:var(--blue)}
+.sec.tint .tog{background:var(--bg)}
+.mpic{display:flex;justify-content:center;align-items:center;gap:7%;aspect-ratio:1;padding:7% 0;background:#1f45e0;overflow:hidden}
+.mpic svg{height:100%;width:auto;flex:none}
+.pair.one .mpic{aspect-ratio:2/1}
+.day .mpic{width:62px;border-radius:10px;flex:none}
+.avail{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:18px 28px}
+.avail>div{display:grid;gap:4px;align-content:start}.avail p{display:flex;flex-wrap:wrap;gap:0 2px}.avail .link{min-height:36px;padding:4px 8px}
+.pick{border:0;margin:0;padding:0;display:grid;gap:8px}.pick legend{padding:0;margin-bottom:6px;font-size:14px;color:var(--soft)}
+.opt{display:flex;gap:12px;align-items:center;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;color:var(--ink);cursor:pointer}
+.opt input{width:20px;height:20px;min-height:0;flex:none;margin:0;accent-color:var(--blue)}.opt span{display:grid}.opt:has(input:checked){border-color:var(--blue)}
+.steps{list-style:decimal;padding-inline-start:1.4em;display:grid;gap:4px}
+.plan .card{gap:12px}.dname{flex:1;font-size:17px;font-weight:700}
+.pex{list-style:none;margin:0;padding:0;display:grid}
+.pex li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.pex li>div:not(.col){flex:1;display:grid;gap:6px}.pex small{display:block}.pex li.na b{color:var(--err)}
+.cards.plan{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.srr{display:flex;flex-wrap:wrap;gap:8px 14px}.srr label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}.srr span{display:flex;align-items:center;gap:6px;color:var(--soft)}
+.srr input{flex:none;width:56px;min-height:38px;padding:4px;text-align:center}
+.pex .col{display:grid}.pex .col button{min-height:34px;padding:4px 6px}
+.card.add{display:grid;place-content:center;min-height:120px;background:none;border:1.5px dashed var(--line)}

@@ -20,7 +20,7 @@ const weekOf=s=>{const d=at(s);d.setDate(d.getDate()-d.getDay());return iso(d)};
 const inframe=(()=>{try{return self!==top}catch{return true}})();
 
 /* ───────── البيانات ───────── */
-const blank=()=>({v:1,demo:false,profile:null,program:{pid:'ppl',day:0},workouts:[],cardio:[],body:[],food:[],water:[],templates:[],customFoods:[],active:null});
+const blank=()=>({v:1,demo:false,profile:null,program:{pid:'ppl',day:0},workouts:[],cardio:[],body:[],food:[],water:[],templates:[],customFoods:[],active:null,gear:null,myEx:[],plans:[],planEdit:null});
 const LISTS=['workouts','cardio','body','food','water'];
 function addDemo(s){
  const D=x=>({id:uid(),demo:1,...x}), ppl=PROGRAMS[0].days, start={bench:70,incdb:24,dbohp:20,lateral:9,pushdown:25,overext:20,row:60,latpull:55,cablerow:50,facepull:20,curl:27.5,hammer:12,squat:90,rdl:75,legpress:140,legcurl:40,calf:60,crunch:35};
@@ -40,6 +40,7 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 S=S?{...blank(),...S}:addDemo(blank());
 if(S.demo){const day=S.program,seen=S.profile;dropDemo(S);addDemo(S);S.program=day;S.profile=seen}
+regEx();
 let saveBad=false;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveBad=false}catch{if(!saveBad)toast('تعذّر الحفظ في هذا المتصفح. انسخ نسخة احتياطية من «ملفي».');saveBad=true}};
 // حالة العرض فقط
@@ -67,14 +68,26 @@ function suggest(id,lo,hi){const p=prev(id);if(!p)return{w:'',txt:''};
  const w=Math.max(...p.sets.map(s=>+s.w)),u=EX[id],top=p.sets.filter(s=>+s.w==w);
  if(w&&hi&&top.every(s=>+s.r>=hi)){const st=u.eq=='db'?1:2.5;return{w:w+st,txt:`زد ${num(st)} كجم: أكملت ${num(hi)} تكرارات في كل مجموعات المرة السابقة`}}
  return{w,txt:''}}
-const program=()=>PROGRAMS.find(p=>p.id==S.program.pid)||PROGRAMS[0];
+/* ───────── صالتي: المعدات المتاحة وبدائل التمارين ───────── */
+function regEx(){S.myEx.forEach(e=>EX[e.id]=e)}
+const allEx=()=>[...EXERCISES,...S.myEx.filter(e=>!e.hidden)];
+const GEAR_ALL=[...GEAR.free,...GEAR.mach].map(g=>g[0]);
+// يتاح التمرين إن توفر أحد بدائل معداته كاملًا. قبل تحديد الصالة كل التمارين متاحة
+const can=e=>!S.gear||!e.need||e.need.split('|').some(a=>a.split('+').every(g=>S.gear.includes(g)));
+// بديل التمرين غير المتاح: من نمط الحركة نفسه بترتيب التفضيل، ثم من العضلة نفسها
+const swap=(id,used=[])=>{const e=EX[id];if(!e||can(e))return id;const ok=x=>x!=id&&EX[x]&&can(EX[x])&&!used.includes(x);return(PATTERNS[e.pat]||[]).find(ok)||allEx().map(x=>x.id).find(x=>ok(x)&&EX[x].m==e.m)||null};
+// يوم البرنامج بعد استبدال ما لا يتوفر في صالتك؛ sw: البديل ← الأصل
+const fit=d=>{const sw={},ex=[];d.ex.forEach(([id,c,lo,hi])=>{if(!EX[id])return;const s=swap(id,ex.map(x=>x[0]));if(!s)return;if(s!=id)sw[s]=id;const u=!!EX[s].unit;ex.push(u==!!EX[id].unit?[s,c,lo,hi]:[s,c,u?30:12,u?60:15])});return ex.length?{...d,ex,sw}:d};
+const plans=()=>[...S.plans,...PROGRAMS];
+const program=()=>{let p=plans().find(p=>p.id==S.program.pid);if(!p||!p.days.some(d=>d.ex.length))p=PROGRAMS[0];const days=p.days.filter(d=>d.ex.length);return{...p,days:S.gear?days.map(fit):days}};
+const curPlan=()=>S.plans.find(x=>x.id==S.planEdit);
 const nextDay=()=>{const p=program();return p.days[S.program.day%p.days.length]};
 
 /* ───────── رسوم ───────── */
 const PC={25:['#e0243d',210,34],20:['#0b1a6b',210,30],15:['#ffd21f',190,27],10:['#18a05a',164,24],5:['#f4f5fa',122,18],2.5:['#e0243d',96,14],1.25:['#c9cede',76,11]};
 function barbell(total){
  const{out}=Calc.plates(total);let x=150,g='';
- for(const p of out){const[c,h,w]=PC[p],y=130-h/2;g+=`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${c}"/><path d="M${x+6} ${y}h${w-12}a6 6 0 0 1 6 6v${h*.16}h-${w}v-${h*.16}a6 6 0 0 1 6-6z" fill="#fff" opacity=".22"/><path d="M${x} ${y+h*.74}h${w}v${h*.26-6}a6 6 0 0 1-6 6h-${w-12}a6 6 0 0 1-6-6z" fill="#060b2e" opacity=".28"/>${p>=5?`<text x="${x+w/2}" y="136" text-anchor="middle" font-size="${p>=10?16:14}" font-weight="800" fill="${p==15||p==5?'#11142a':'#fff'}">${p}</text>`:''}</g>`;x+=w+3}
+ for(const p of out){const[c,h,w]=PC[p],y=130-h/2;g+=`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${c}"/><path d="M${x+6} ${y}h${Math.max(0,w-12)}a6 6 0 0 1 6 6v${h*.16}h-${Math.max(12,w)}v-${h*.16}a6 6 0 0 1 6-6z" fill="#fff" opacity=".22"/><path d="M${x} ${y+h*.74}h${w}v${h*.26-6}a6 6 0 0 1-6 6h-${Math.max(0,w-12)}a6 6 0 0 1-6-6z" fill="#060b2e" opacity=".28"/>${p>=5?`<text x="${x+w/2}" y="136" text-anchor="middle" font-size="${p>=10?16:14}" font-weight="800" fill="${p==15||p==5?'#11142a':'#fff'}">${p}</text>`:''}</g>`;x+=w+3}
  return`<svg viewBox="0 0 430 260" preserveAspectRatio="xMinYMid meet" style="direction:ltr" role="img" aria-label="بار محمّل بوزن ${num(total)} كجم"><rect y="123" width="142" height="14" fill="#c9cede"/><rect y="123" width="142" height="5" fill="#fff"/><path d="${Array.from({length:14},(_,i)=>`M${i*8} 137l8-14M${i*8} 123l8 14`).join('')}" stroke="#7d86a8" stroke-width="1"/><rect x="136" y="110" width="12" height="40" rx="3" fill="#9aa3c0"/><rect x="148" y="118" width="${Math.max(235,x-120)}" height="24" rx="3" fill="#b9c0d6"/><rect x="148" y="118" width="${Math.max(235,x-120)}" height="8" rx="3" fill="#eef0f8"/>${g}${out.length?`<rect x="${x}" y="106" width="17" height="48" rx="4" fill="#11142a"/><path d="M${x+8} 106v-20h16" stroke="#11142a" stroke-width="6" fill="none" stroke-linecap="round"/>`:''}</svg>`}
 const perSide=t=>{const{out,rest}=Calc.plates(t);return(out.length?`كل جهة: ${out.map(p=>N(p,2)).join(' + ')} كجم`:'البار فقط')+(rest>.01?`، ويبقى ${N(rest,2)} كجم لا تكفيه الأقراص`:'')};
 function bodyMap(side,fill,base='var(--m0)'){
@@ -82,7 +95,7 @@ function bodyMap(side,fill,base='var(--m0)'){
  return`<svg viewBox="28 4 144 372" role="img" aria-label="${side=='front'?'العضلات من الأمام':'العضلات من الخلف'}"><ellipse cx="100" cy="27" rx="15" ry="19" fill="${base}"/>${h}<g transform="matrix(-1 0 0 1 200 0)">${h}</g>${side=='front'?'<path d="M102 130h15M102 150h15M102 170h13M98 130H83M98 150H83M98 170H85" stroke="var(--bg)" stroke-width="1.5"/>':''}</svg>`}
 let charts=[];
 const chart=(draw,label)=>{const id='ch'+charts.length;charts.push([id,draw]);return`<div class="chart" id="${id}" role="img" aria-label="${label}"></div>`};
-const nice=(lo,hi,n=4)=>{const r=(hi-lo)||1,p=10**Math.floor(Math.log10(r/n)),st=[1,2,2.5,5,10].map(x=>x*p).find(s=>r/s<=n+.5);const a=Math.floor(lo/st)*st,o=[];for(let v=a;v<hi+st-1e-9;v+=st)o.push(+v.toFixed(6));return o};
+const nice=(lo,hi,n=4)=>{if(hi-lo<1e-9){lo-=.5;hi+=.5}const r=(hi-lo)||1,p=10**Math.floor(Math.log10(r/n)),st=[1,2,2.5,5,10].map(x=>x*p).find(s=>r/s<=n+.5);const a=Math.floor(lo/st)*st,o=[];for(let v=a;v<hi+st-1e-9;v+=st)o.push(+v.toFixed(6));return o};
 function hover(el,xs,text,mark){const tip=el.querySelector('.tip');
  el.onpointermove=e=>{const b=el.getBoundingClientRect(),x=e.clientX-b.left;let i=0;xs.forEach((v,k)=>{if(Math.abs(v-x)<Math.abs(xs[i]-x))i=k});tip.hidden=false;tip.innerHTML=text(i);const h=tip.offsetWidth/2;tip.style.left=Math.min(b.width-h,Math.max(h,xs[i]))+'px';mark(i)};
  el.onpointerleave=()=>{tip.hidden=true;mark(-1)}}
@@ -114,9 +127,18 @@ const head=t=>`<div class="row sp" style="flex-wrap:nowrap"><h2>${t}</h2><button
 const open=h=>{const d=$('#dlg');d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0};
 const close=()=>$('#dlg').close();
 let tt;function toast(t,undo){const e=$('#toast');e.innerHTML=`<span>${t}</span>`+(undo?'<button type="button">تراجع</button>':'');if(undo)e.lastChild.onclick=()=>{undo();save();e.innerHTML='';render()};clearTimeout(tt);tt=setTimeout(()=>e.innerHTML='',undo?8000:4000)}
-const pic=(id,k='b',c='')=>`<img class="${c}" src="img/${id}-${k}.webp" alt="" width="320" height="320" loading="lazy">`;
+const pic=(id,k='b',c='')=>EX[id]&&!EX[id].v3?mapPic(EX[id],c):`<img class="${c}" src="img/${id}-${k}.webp" alt="" width="320" height="320" loading="lazy">`;
+// تمرين بلا مجسم ثلاثي الأبعاد: خريطة العضلات من الأمام والخلف بألوان المجسم
+const mapPic=(e,c='')=>{const f=s=>m=>m==e.m&&!(e.part=='rear'&&s=='front')?'#f0213f':e.sec.includes(m)?'#ff9a86':'#c3c9dd';return`<span class="mpic ${c}" aria-hidden="true">${bodyMap('front',f('front'),'#c3c9dd')}${bodyMap('back',f('back'),'#c3c9dd')}</span>`};
+// ما يلزم التمرين من معدات، بأسمائها
+const gearOf=e=>e.mine?esc(e.gear||'جهاز'):e.need?e.need.split('|').map(a=>a.split('+').map(g=>GEAR_NAME[g]).join(' و')).join('، أو '):'وزن الجسم';
+// نص يكتبه المستخدم أو يصل في رابط: بلا رموز HTML
+const has=(o,k)=>typeof k=='string'&&Object.hasOwn(o,k);
+const clean=(s,n=60)=>(typeof s=='string'||typeof s=='number'?String(s):'').replace(/[<>&"'`\\]/g,'').replace(/\s+/g,' ').trim().slice(0,n);
+const daysN=n=>count(n,'يوم واحد','يومان','أيام','يومًا');
+const txt=(n,t,v='',o='')=>`<label>${t}<input id="f-${n}" name="${n}" maxlength="40" value="${esc(v)}" ${o}></label>`;
 // صورتا البداية والنهاية، أو صورة واحدة لتمارين الثبات
-const pair=(e,t='div')=>`<${t} class="pair${e.one?' one':''}">${e.one?pic(e.id):pic(e.id,'a')+pic(e.id)}</${t}>`;
+const pair=(e,t='div')=>`<${t} class="pair${e.one||!e.v3?' one':''}">${!e.v3?mapPic(e):e.one?pic(e.id):pic(e.id,'a')+pic(e.id)}</${t}>`;
 const wRow=w=>`<li><div><b>${esc(w.name)}</b><br><span class="s">${day(w.date)}، ${N(w.min,0)} دقيقة، ${setsN(nsets(w))}${vol(w)?`، ${N(vol(w),0)} كجم حجم`:''}</span></div>${B('viewW','التفاصيل','',{id:w.id})}</li>`;
 const pace=c=>c.km?(['bike'].includes(c.type)?`${N(c.km/c.min*60)} كم/س`:(p=>`<bdi>${Math.floor(p/60)}:${String(p%60).padStart(2,0)}</bdi> د/كم`)(Math.round(c.min/c.km*60))):'';
 const cRow=c=>`<li><div><b>${CARDIO[c.type][0]}</b><br><span class="s">${[day(c.date),N(c.min)+' دقيقة',c.km&&N(c.km,2)+' كم',pace(c),c.hr&&'نبض '+N(c.hr),N(c.kcal,0)+' سعرة'].filter(Boolean).join('، ')}</span></div>${B('cardioForm','تعديل','',{id:c.id})}</li>`;
@@ -146,18 +168,18 @@ function muscles(){const m=muscleSets(),c=k=>{const v=m[k]||0;return`var(--m${v>
 V.workout=()=>{
  if(S.active)return activeView();
  const p=program(),d=nextDay();
- return`<section class="band"><div class="headline"><div style="display:grid;gap:10px"><h1>التمارين</h1><p>برنامجك «${p.name}»، والتالي ${d.name}.</p></div><div class="row">${B('startDay','ابدأ '+d.name,'go')}${B('startEmpty','تمرين فارغ')}</div></div></section>
- <section class="sec"><h2>${esc(p.name)}</h2><div class="cards">${p.days.map((x,i)=>`<article class="card"${i==S.program.day%p.days.length?' aria-current="true"':''}><h3>${x.name}</h3><ul class="day">${x.ex.map(([id,c,lo,hi])=>`<li><button type="button" data-a="exInfo" data-id="${id}">${pic(id)}<span>${EX[id].ar}<br><span class="s"><bdi dir="ltr">${c} × ${lo}-${hi}</bdi>${EX[id].unit?' ثانية':''}</span></span></button></li>`).join('')}</ul><div class="row">${B('startDay','ابدأ هذا اليوم','pri',{day:i})}${B('share','نسخ','',{day:i})}</div></article>`).join('')}</div>
+ return`<section class="band"><div class="headline"><div style="display:grid;gap:10px"><h1>التمارين</h1><p>برنامجك «${esc(p.name)}»${p.coach?` من إعداد المدرب ${esc(p.coach)}`:''}، والتالي ${esc(d.name)}.</p></div><div class="row">${B('startDay','ابدأ '+esc(d.name),'go')}${B('startEmpty','تمرين فارغ')}<a class="btn ghost" href="#gym">صالتي</a></div></div></section>
+ <section class="sec"><div class="row sp"><h2>${esc(p.name)}</h2>${S.plans.some(x=>x.id==p.id)?`<div class="row">${B('editPlan','عدّل الجدول','',{id:p.id})}${B('sharePlan','شارك','',{id:p.id})}</div>`:''}</div><div class="cards">${p.days.map((x,i)=>`<article class="card"${i==S.program.day%p.days.length?' aria-current="true"':''}><h3>${esc(x.name)}</h3><ul class="day">${x.ex.map(([id,c,lo,hi])=>`<li><button type="button" data-a="exInfo" data-id="${id}">${pic(id)}<span>${EX[id].ar}<br><span class="s"><bdi dir="ltr">${c} × ${lo}-${hi}</bdi>${EX[id].unit?' ثانية':''}${x.sw?.[id]?`، بدل ${EX[x.sw[id]].ar}`:''}</span></span></button></li>`).join('')}</ul><div class="row">${B('startDay','ابدأ هذا اليوم','pri',{day:i})}${B('share','نسخ','',{day:i})}</div></article>`).join('')}</div>
  ${S.templates.length?`<h2>قوالبي</h2><ul class="list">${S.templates.map(t=>`<li><div><b>${esc(t.name)}</b><br><span class="s">${t.ex.map(e=>EX[e[0]].ar).join('، ')}</span></div><div class="row">${B('startTpl','ابدأ','pri',{id:t.id})}${B('rm','حذف','del',{list:'templates',id:t.id})}</div></li>`).join('')}</ul>`:''}</section>
- <section class="sec tint"><h2>غيّر البرنامج</h2><div class="cards">${PROGRAMS.map(x=>`<article class="card"${x==p?' aria-current="true"':''}><h3>${x.name}</h3><span class="s">${x.level}</span><p>${x.about}</p>${x==p?'<b>برنامجك الحالي</b>':B('program','اختر','pri',{id:x.id})}</article>`).join('')}</div></section>
+ <section class="sec tint"><div class="row sp"><h2>جداولك والبرامج الجاهزة</h2><div class="row">${B('genPlan','أنشئ جدولًا من أجهزتي','pri')}${B('newPlan','جدول فارغ')}</div></div><div class="cards">${plans().map(x=>{const mine=S.plans.includes(x),cur=x.id==p.id,miss=S.gear?new Set(x.days.flatMap(d=>d.ex.map(e=>e[0])).filter(id=>EX[id]&&!can(EX[id]))).size:0;return`<article class="card"${cur?' aria-current="true"':''}><h3>${esc(x.name)}</h3><span class="s">${mine?[x.coach&&'أعدّه المدرب '+esc(x.coach),x.trainee&&'للمتدرب '+esc(x.trainee),daysN(x.days.length)].filter(Boolean).join('، '):x.level}</span><p>${mine?x.days.map(d=>esc(d.name)).join('، '):x.about}</p>${miss?`<p class="s">يُستبدل ${exN(miss)} بما يتوفر في صالتك.</p>`:''}<div class="row">${cur?'<b>برنامجك الحالي</b>':B('program','اختر','pri',{id:x.id})}${mine?B('editPlan','عدّل','',{id:x.id})+B('sharePlan','شارك','',{id:x.id}):''}</div></article>`}).join('')}</div></section>
  <section class="sec two"><div><h2>حجم التدريب الأسبوعي (كجم)</h2>${S.workouts.length?chart(columns(weeks(S.workouts,vol),{unit:'كجم'}),'حجم التدريب لكل أسبوع'):empty('يظهر بعد أول تمرين: مجموع الوزن × التكرار كل أسبوع.')}
  <h2>السجل</h2><ul class="list">${S.workouts.slice(-U.limit).reverse().map(wRow).join('')||empty('لا تمارين بعد.')}</ul>${S.workouts.length>U.limit?B('more','عرض المزيد'):''}</div>
  <div><h2>أعلى أرقامك (1RM تقديري)</h2><ul class="list">${records()||empty('سجّل مجموعة بوزن حتى 12 تكرارًا.')}</ul></div></section>
  <section class="sec tint"><h2>مكتبة التمارين</h2>${library('exInfo')}</section>`};
-const records=()=>EXERCISES.map(e=>[e,record(e.id)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([e,v])=>`<li><div>${e.ar}</div><b>${N(v)} كجم</b>${B('exInfo','التقدم','link',{id:e.id})}</li>`).join('');
-const library=act=>`<label>ابحث<input id="exq" data-q="${act}" type="search" value="${esc(U.q)}" placeholder="بنش، squat، دمبل"></label>${chips('muscle',[['','الكل'],...Object.entries(MUSCLES)],U.muscle)}<div id="lib">${libList(act)}</div>`;
+const records=()=>allEx().map(e=>[e,record(e.id)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([e,v])=>`<li><div>${e.ar}</div><b>${N(v)} كجم</b>${B('exInfo','التقدم','link',{id:e.id})}</li>`).join('');
+const library=act=>`<div class="libw"><label>ابحث<input id="exq" data-q="${act}" type="search" value="${esc(U.q)}" placeholder="بنش، squat، دمبل"></label>${chips('muscle',[['','الكل'],...Object.entries(MUSCLES)],U.muscle)}${S.gear?`<p class="s">${U.all?'تظهر كل التمارين.':'تظهر التمارين الممكنة بأجهزة صالتك.'} ${B('libAll',U.all?'اعرض الممكن فقط':'اعرض الكل','link',{act})}</p>`:''}<div id="lib">${libList(act)}</div></div>`;
 const norm=s=>s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652]/g,'');
-const libList=act=>{const q=norm(U.q),r=EXERCISES.filter(e=>(!U.muscle||e.m==U.muscle)&&norm(e.ar+' '+e.en+' '+EQUIP[e.eq]+' '+MUSCLES[e.m]+' '+musName(e)).includes(q));if(r.length&&act=='exInfo')return`<ul class="exs">${r.map(e=>`<li><button type="button" data-a="exInfo" data-id="${e.id}">${pair(e,'span')}<b>${e.ar}</b><span class="s">${musName(e)}، ${EQUIP[e.eq]}</span></button></li>`).join('')}</ul>`;return r.length?`<ul class="list">${r.map(e=>`<li>${pic(e.id,'b','th')}<div><b>${e.ar}</b> <span class="s"><bdi>${e.en}</bdi></span><br><span class="s">${musName(e)}، ${EQUIP[e.eq]}</span></div>${B(act,act=='addEx'?'أضف':'الشرح','',{id:e.id})}</li>`).join('')}</ul>`:empty('لا نتيجة. جرّب اسمًا آخر أو اختر «الكل».')};
+const libList=act=>{const q=norm(U.q),r=allEx().filter(e=>(U.all||can(e))&&(!U.muscle||e.m==U.muscle)&&norm(e.ar+' '+e.en+' '+EQUIP[e.eq]+' '+(e.gear||'')+' '+MUSCLES[e.m]+' '+musName(e)).includes(q));if(r.length&&act=='exInfo')return`<ul class="exs">${r.map(e=>`<li><button type="button" data-a="exInfo" data-id="${e.id}">${pair(e,'span')}<b>${e.ar}</b><span class="s">${musName(e)}، ${e.mine?esc(e.gear):EQUIP[e.eq]}</span></button></li>`).join('')}</ul>`;return r.length?`<ul class="list">${r.map(e=>`<li>${pic(e.id,'b','th')}<div><b>${e.ar}</b> <span class="s"><bdi>${e.en||''}</bdi></span><br><span class="s">${musName(e)}، ${e.mine?esc(e.gear):EQUIP[e.eq]}</span></div>${B(act,act=='exInfo'?'الشرح':'أضف','',{id:e.id})}</li>`).join('')}</ul>`:empty('لا نتيجة. جرّب اسمًا آخر أو اختر «الكل».')};
 
 function activeView(){const a=S.active;
  return`<section class="band"><div class="headline"><div style="display:grid;gap:8px"><label style="color:#dbe2ff">اسم التمرين<input id="wname" value="${esc(a.name)}" maxlength="60" style="font-size:22px;font-weight:700"></label><p>${a.edit?'تعديل تمرين '+day(a.date):`بدأ منذ <bdi id="clock">${elapsed()}</bdi>`}، <span id="prog">${progress()}</span></p></div><div class="row">${B('finish',a.edit?'احفظ التعديل':'أنهِ التمرين','go')}${a.edit?'':B('share','انسخ للواتساب')}${B('cancelW',a.edit?'إلغاء التعديل':'تجاهل')}</div></div></section>
@@ -177,7 +199,7 @@ V.cardio=()=>{const wk=weekOf(iso()),w=S.cardio.filter(c=>weekOf(c.date)==wk),m=
 
 const MET={weight:['الوزن','كجم'],bf:['نسبة الدهون','%'],lean:['الكتلة الصافية','كجم'],...Object.fromEntries(Object.entries(MEASURES).map(([k,v])=>[k,[v,'سم']]))};
 V.body=()=>{const p=S.profile,w=series('weight'),bf=metric('bf').at(-1)?.v,ln=metric('lean').at(-1)?.v,b=w.length&&Calc.bmi(kg(),p.height),cur=metric(U.metric),[t,u]=MET[U.metric],adult=p.age>=18,cat=b<18.5?'أقل من الطبيعي':b<25?'طبيعي':b<30?'زيادة وزن':'سمنة',waist=latest('waist'),sh=latest('shoulders');
- return`<section class="band"><div class="headline"><div style="display:grid;gap:8px"><h1>الجسم</h1><div class="big">${w.length?N(kg()):'؟'} <small>كجم${w.length?'، '+day(w.at(-1).date):''}</small></div></div>${B('bodyForm','سجّل قياسًا','go')}</div></section>
+ return`<section class="band"><div class="headline"><div style="display:grid;gap:8px"><h1>الجسم</h1><div class="big">${w.length?N(kg()):'؟'} <small>كجم${w.length?'، '+day(w.at(-1).date):''}</small></div></div><div class="row">${B('bodyForm','سجّل قياسًا','go')}${B('health','استورد من صحتي','ghost')}</div></div></section>
  <section class="sec"><dl class="facts">
  ${fact('نسبة الدهون',bf?`${N(bf)}%`:'غير متاحة',bf?'هامش الخطأ 3 إلى 4 نقاط':`أدخل الرقبة والخصر${p.sex=='f'?' والورك':''}`)}
  ${fact('الكتلة الصافية',ln?`${N(ln)} <small>كجم</small>`:'غير متاحة',ln?`كتلة الدهون ${N(ln*bf/(100-bf))} كجم`:'تحتاج الوزن ونسبة الدهون')}
@@ -212,7 +234,8 @@ const profileForm=()=>{const p=S.profile;return`<form id="profile" class="form">
  <div class="grid">${inp('cardioGoal','هدف الكارديو (دقيقة/أسبوع)',p.cardioGoal,'required')}${inp('waterGoal','هدف الماء (مل)',p.waterGoal,'required')}${inp('rest','الراحة بين المجموعات (ثانية)',p.rest,'required min="10" max="600"')}</div><div><button class="pri">${S.demo?'احفظ وابدأ بسجل فارغ':'احفظ'}</button></div></form>`};
 V.profile=()=>`<section class="band"><h1>ملفي</h1></section><section class="sec">${S.demo?'<p>عند الحفظ تُحذف البيانات التجريبية ويبقى ما سجلته بنفسك.</p>':''}${profileForm()}</section>
  <section class="sec tint two half"><div><h2>نسخة احتياطية</h2><p>بياناتك محفوظة في هذا المتصفح فقط. خذ نسخة قبل تغيير الجهاز أو مسح بيانات المتصفح.</p><div class="row">${inframe?'':B('download','نزّل النسخة','pri')}${B('copy','انسخ كنص')}</div></div>
- <div><h2>استعادة</h2><form id="restore" class="form"><label>ملف النسخة<input id="f-file" type="file" accept=".json,application/json"></label><label>أو الصق النص<textarea id="f-json" name="json" rows="3" dir="ltr"></textarea></label><p class="err" id="rerr"></p><div class="row"><button class="pri">استعد</button>${B('wipe','احذف كل بياناتي','del')}</div></form></div></section>`;
+ <div><h2>استعادة</h2><form id="restore" class="form"><label>ملف النسخة<input id="f-file" type="file" accept=".json,application/json"></label><label>أو الصق النص<textarea id="f-json" name="json" rows="3" dir="ltr"></textarea></label><p class="err" id="rerr"></p><div class="row"><button class="pri">استعد</button>${B('wipe','احذف كل بياناتي','del')}</div></form></div></section>
+ <section class="sec two half"><div><h2>تطبيق صحتي</h2><p>استورد وزنك ونسبة الدهون والخصر والطول وجلسات الكارديو من تطبيق صحتي في الآيفون.</p><div>${B('health','استورد من صحتي','pri')}</div></div><div><h2>صالتي</h2><p>حدّد أجهزة صالتك لتظهر التمارين الممكنة بها، ويُبنى جدولك منها.</p><div><a class="btn pri" href="#gym">افتح صالتي</a></div></div></section>`;
 
 /* ───────── الإجراءات ───────── */
 const A={};
@@ -220,8 +243,9 @@ A.close=close;
 A.start=()=>open(`<div>${head('ابدأ ببياناتك')}<p class="s">تكفي دقيقة. تُحذف البيانات التجريبية ويبقى ما سجلته بنفسك.</p>${profileForm()}</div>`);
 A.more=()=>{U.limit+=20;render()};
 A.metric=d=>{U.metric=d.v;render()};
-A.muscle=(d,el)=>{U.muscle=d.v;const b=el.parentElement;b.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==el));$(b.closest('dialog')?'#dlg #lib':'#main #lib').innerHTML=libList(b.closest('dialog')?'addEx':'exInfo')};
-A.program=d=>{S.program={pid:d.id,day:0};save();render();toast('تغيّر برنامجك')};
+A.muscle=(d,el)=>{U.muscle=d.v;const b=el.parentElement,w=el.closest('.libw');b.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==el));w.querySelector('#lib').innerHTML=libList(w.querySelector('#exq').dataset.q)};
+A.libAll=(d,el)=>{U.all=!U.all;el.closest('.libw').outerHTML=library(d.act)};
+A.program=d=>{const x=S.plans.find(p=>p.id==d.id);if(x&&!x.days.some(y=>y.ex.length))return toast('أضف تمرينًا واحدًا على الأقل إلى الجدول أولًا');S.program={pid:d.id,day:0};save();render();toast('تغيّر برنامجك')};
 const begin=(name,ex,extra={})=>{S.active={id:uid(),date:iso(),start:Date.now(),name,ex:ex.map(([id,c,lo,hi])=>mk(id,c,lo,hi)),...extra};save();go('workout')};
 const mk=(id,c=3,lo,hi)=>{const s=suggest(id,lo,hi);return{id,lo,hi,txt:s.txt,sets:Array.from({length:c},()=>({w:s.w||'',r:'',ok:false}))}};
 const go=h=>{if(location.hash=='#'+h){render();scrollTo(0,0)}else location.hash=h};
@@ -270,10 +294,10 @@ A.editW=d=>{if(busy())return;const w=structuredClone(S.workouts.find(w=>w.id==d.
 A.saveTpl=d=>{const w=S.workouts.find(w=>w.id==d.id);S.templates.push({id:uid(),name:w.name,ex:w.ex.map(e=>[e.id,e.sets.length,e.lo,e.hi])});save();close();render();toast('حُفظ في «قوالبي» ضمن صفحة التمارين')};
 A.rm=d=>{const l=S[d.list],i=l.findIndex(x=>x.id==d.id),x=l.splice(i,1)[0];save();close();render();toast('تم الحذف',()=>{S[d.list].push(x);if(x.date)S[d.list].sort(by)})};
 A.exInfo=d=>{const e=EX[d.id],h=S.workouts.flatMap(w=>w.ex.filter(x=>x.id==e.id&&best(x)).map(x=>({t:+at(w.date),v:best(x)}))),p=prev(e.id);
- open(`<div>${head(e.ar)}<p class="s"><bdi>${e.en}</bdi>، ${EQUIP[e.eq]}</p><div class="v3" id="v3">${pair(e)}<span class="wait">يُحمَّل المجسم…</span></div>
- <div class="row v3c" id="v3c" hidden>${B('v3play',calm?'تشغيل':'إيقاف')}${B('v3slow','بطيء')}${B('v3face','أمام','',{d:0})}${B('v3face','جانب','',{d:90})}${B('v3face','خلف','',{d:180})}</div>
- <p class="scale"><span><i style="background:#f0213f"></i>أساسية: ${musName(e)}</span>${e.sec.length?`<span><i style="background:#ff9a86"></i>مساعدة: ${e.sec.map(m=>MUSCLES[m]).join('، ')}</span>`:''}<span id="v3h" hidden>اسحب المجسم لتدويره</span></p><p>${e.cue}</p><p><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.en+' form')}" target="_blank" rel="noopener">شاهد الأداء في يوتيوب</a></p>
- ${h.length>1?`<h3>1RM التقديري (كجم)</h3>${chart(line(h,{unit:'كجم'}),'تقدم 1RM')}`:p?`<p>آخر أداء: ${p.sets.map(s=>`<bdi dir="ltr">${s.w?num(s.w,2)+' × ':''}${s.r}</bdi>`).join('، ')}</p>`:'<p class="s">لم تسجل هذا التمرين بعد.</p>'}</div>`);draw();show3d(e)};
+ open(`<div>${head(e.ar)}<p class="s">${e.en?`<bdi>${e.en}</bdi>، `:''}${gearOf(e)}</p>${e.v3?`<div class="v3" id="v3">${pair(e)}<span class="wait">يُحمَّل المجسم…</span></div>
+ <div class="row v3c" id="v3c" hidden>${B('v3play',calm?'تشغيل':'إيقاف')}${B('v3slow','بطيء')}${B('v3face','أمام','',{d:0})}${B('v3face','جانب','',{d:90})}${B('v3face','خلف','',{d:180})}</div>`:`<div class="v3">${pair(e)}<span class="wait">لا مجسم متحرك لهذا التمرين بعد، والخريطة تبيّن عضلاته.</span></div>`}
+ <p class="scale"><span><i style="background:#f0213f"></i>أساسية: ${musName(e)}</span>${e.sec.length?`<span><i style="background:#ff9a86"></i>مساعدة: ${e.sec.map(m=>MUSCLES[m]).join('، ')}</span>`:''}${e.v3?'<span id="v3h" hidden>اسحب المجسم لتدويره</span>':''}</p><p>${e.cue||''}</p>${e.mine?`<div>${B('myExForm','عدّل الجهاز','',{id:e.id})}</div>`:''}<p><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.en?e.en+' form':e.ar)}" target="_blank" rel="noopener">شاهد الأداء في يوتيوب</a></p>
+ ${h.length>1?`<h3>1RM التقديري (كجم)</h3>${chart(line(h,{unit:'كجم'}),'تقدم 1RM')}`:p?`<p>آخر أداء: ${p.sets.map(s=>`<bdi dir="ltr">${s.w?num(s.w,2)+' × ':''}${s.r}</bdi>`).join('، ')}</p>`:'<p class="s">لم تسجل هذا التمرين بعد.</p>'}</div>`);draw();if(e.v3)show3d(e)};
 // المجسم ثلاثي الأبعاد يُحمَّل عند أول طلب فقط
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;let lib3;
 const load3d=()=>lib3||=['vendor/three.min.js','body3d.js','poses.js','figure.js'].reduce((p,f)=>p.then(()=>new Promise((ok,no)=>document.head.append(Object.assign(document.createElement('script'),{src:f,onload:ok,onerror:no})))),Promise.resolve()).catch(e=>{lib3=null;throw e});
@@ -312,7 +336,140 @@ F.foodnew=o=>{S.customFoods.unshift(nums(o,['n']));save();A.foodAmt({i:0});retur
 F.profile=o=>{const p=nums(o,['sex','goal']),w=p.weight;delete p.weight;const was=S.demo;if(was){dropDemo(S);S.demo=false;if(!S.active)S.program.day=0}
  S.profile=p;if(w&&(was||w!=latest('weight'))){const t=S.body.find(b=>b.date==iso());if(t)t.weight=w;else S.body.push({id:uid(),date:iso(),weight:w})}
  toast(was?'سجلك جاهز. ابدأ أول تمرين':'حُفظ الملف');if(was){save();close();go('today');return true}};
-F.restore=async o=>{let t=o.json;const f=$('#f-file').files[0];if(f)t=await f.text();try{const n=JSON.parse(t);if(n.v!=1||!n.profile||LISTS.some(l=>!Array.isArray(n[l])))throw 0;const old=S;S={...blank(),...n};render();save();go('today');toast('استُعيدت النسخة',()=>S=old)}catch{$('#rerr')&&($('#rerr').textContent='هذا ليس نص نسخة صحيحًا. اختر ملف hadeed أو الصق النص كاملًا.')}return true};
+F.restore=async o=>{let t=o.json;const f=$('#f-file').files[0];if(f)t=await f.text();try{const n=JSON.parse(t);if(n.v!=1||!n.profile||LISTS.some(l=>!Array.isArray(n[l])))throw 0;const old=S;S={...blank(),...n};regEx();render();save();go('today');toast('استُعيدت النسخة',()=>S=old)}catch{$('#rerr')&&($('#rerr').textContent='هذا ليس نص نسخة صحيحًا. اختر ملف hadeed أو الصق النص كاملًا.')}return true};
+
+/* ───────── صالتي ───────── */
+V.gym=()=>{const all=allEx(),ok=all.filter(can),on=g=>!S.gear||S.gear.includes(g),cnt=g=>all.filter(e=>e.need&&e.need.split(/[|+]/).includes(g)).length,mine=S.myEx.filter(e=>!e.hidden),
+ tog=([g,t])=>`<button type="button" class="tog" data-a="gear" data-g="${g}" aria-pressed="${on(g)}"><b>${t}</b><small>${count(cnt(g),'تمرين واحد','تمرينان','تمارين','تمرينًا')}</small></button>`;
+ return`<section class="band"><div class="headline"><div style="display:grid;gap:10px"><h1>صالتي</h1><p>اختر ما في صالتك من أجهزة وأدوات، فلا تظهر لك إلا التمارين الممكنة بها، ومنها يُبنى جدولك. تمارين وزن الجسم متاحة دائمًا.</p></div><div><div class="big">${N(ok.length)} <small>من ${N(all.length)}</small></div><p>التمارين الممكنة بأجهزتك</p></div></div>
+ <div class="row" style="margin-top:20px">${B('genPlan','أنشئ جدولًا من أجهزتي','go')}${[['all','صالة كاملة'],['dbs','دنابل ومقعد فقط'],['none','وزن الجسم فقط']].map(([k,t])=>B('gearSet',t,'ghost',{k})).join('')}</div></section>
+ ${S.gear?'':'<section class="sec" style="padding-block-end:0"><p class="hint">لم تحدد أجهزتك بعد، فكل التمارين ظاهرة. أزل ما ليس في صالتك، أو ابدأ من أحد الاختيارات أعلاه.</p></section>'}
+ <section class="sec"><h2>البار والدنابل والملحقات</h2><div class="togs">${GEAR.free.map(tog).join('')}</div></section>
+ <section class="sec tint"><h2>الأجهزة</h2><div class="togs">${GEAR.mach.map(tog).join('')}</div></section>
+ <section class="sec"><div class="row sp"><h2>أجهزة أخرى أضفتها</h2>${B('myExForm','أضف جهازًا','pri')}</div>${mine.length?`<ul class="list">${mine.map(e=>`<li>${pic(e.id,'b','th')}<div><b>${e.ar}</b><br><span class="s">${esc(e.gear)}، ${musName(e)}</span></div>${B('myExForm','تعديل','',{id:e.id})}</li>`).join('')}</ul>`:empty('جهاز غير موجود في القائمة؟ أضفه مع العضلة التي يعمل عليها، فيصير تمرينًا في مكتبتك وجداولك.')}</section>
+ <section class="sec tint"><h2>التمارين الممكنة في صالتك</h2><div class="avail">${Object.entries(MUSCLES).map(([m,t])=>{const l=ok.filter(e=>e.m==m);return`<div><h3>${t} <small>${N(l.length)}</small></h3>${l.length?`<p>${l.map(e=>B('exInfo',e.ar,'link',{id:e.id})).join('')}</p>`:'<p class="err">لا تمرين لها بأجهزتك الحالية.</p>'}</div>`}).join('')}</div></section>`};
+A.gear=d=>{const s=new Set(S.gear||GEAR_ALL);s.has(d.g)?s.delete(d.g):s.add(d.g);S.gear=GEAR_ALL.filter(g=>s.has(g));save();render()};
+A.gearSet=d=>{S.gear=d.k=='all'?[...GEAR_ALL]:d.k=='dbs'?['db','bench','incline']:[];save();render();toast('حُدّثت أجهزة صالتك')};
+// جهاز غير موجود في القائمة: يصير تمرينًا خاصًّا بلا مجسم
+A.myExForm=d=>{const e=S.myEx.find(x=>x.id==d.id)||{m:'chest',sec:[]};open(`<form id="myex" class="form">${head(e.id?'تعديل الجهاز':'أضف جهازًا')}<input type="hidden" name="id" value="${e.id||''}">
+ ${txt('gear','اسم الجهاز',e.gear,'required placeholder="مثل: جهاز الركلة الخلفية"')}${txt('ar','اسم التمرين عليه (اختياري)',e.gear==e.ar?'':e.ar,'placeholder="يُستعمل اسم الجهاز إن تركته فارغًا"')}
+ <div class="grid">${sel('m','العضلة الأساسية',Object.entries(MUSCLES),e.m)}${sel('s2','عضلة مساعدة',[['','لا يوجد'],...Object.entries(MUSCLES)],e.sec[0]||'')}${sel('unit','يُقاس بـ',[['','التكرارات'],['s','الثواني']],e.unit||'')}</div>
+ <label>طريقة الأداء (اختياري)<textarea id="f-cue" name="cue" rows="2" maxlength="160">${esc(e.cue||'')}</textarea></label>
+ <div class="row"><button class="pri">احفظ</button>${e.id?B('rmMyEx','حذف','del',{id:e.id}):''}</div></form>`)};
+F.myex=o=>{const g=clean(o.gear,40),old=S.myEx.find(x=>x.id==o.id),e={...old,id:old?.id||'u'+uid(),ar:clean(o.ar)||g,gear:g,en:'',m:has(MUSCLES,o.m)?o.m:'chest',sec:has(MUSCLES,o.s2)&&o.s2!=o.m?[o.s2]:[],eq:'mach',cue:clean(o.cue,160),unit:o.unit=='s'?'s':undefined,one:o.unit=='s',v3:false,mine:1,need:'',hidden:0};
+ S.myEx=S.myEx.filter(x=>x.id!=e.id).concat(e);EX[e.id]=e;toast(old?'حُفظ الجهاز':'أُضيف الجهاز وتمرينه إلى مكتبتك')};
+const usedEx=id=>[...S.workouts,...(S.active?[S.active]:[])].some(w=>w.ex.some(e=>e.id==id))||[...S.plans,...S.templates].some(p=>(p.days||[p]).some(x=>x.ex.some(e=>e[0]==id)));
+A.rmMyEx=d=>{const u=usedEx(d.id);if(u)EX[d.id].hidden=1;else{S.myEx=S.myEx.filter(x=>x.id!=d.id);delete EX[d.id]}save();close();render();toast(u?'أُخفي الجهاز، وبقي في سجلك وجداولك':'حُذف الجهاز')};
+
+/* ───────── الجدول الخاص: يبدأ تلقائيًا من الصالة ثم يعدّله المدرب أو المتدرب ───────── */
+A.genPlan=()=>open(`<form id="gen" class="form">${head('أنشئ جدولًا من أجهزتي')}<p class="s">نختار لكل يوم تمارين تناسب أجهزة صالتك، ثم تعدّلها أنت أو مدربك كما تشاء.</p>
+ <fieldset class="pick"><legend>التقسيم</legend>${Object.entries(SPLITS).map(([k,x],i)=>`<label class="opt"><input type="radio" name="split" value="${k}"${i?'':' checked'}><span><b>${x.name}</b><small>${x.hint}</small></span></label>`).join('')}</fieldset>
+ <div class="grid">${txt('name','اسم الجدول','جدولي')}${txt('coach','المدرب (اختياري)')}${txt('trainee','المتدرب (اختياري)')}</div>
+ <div class="row"><button class="pri">أنشئ الجدول</button></div></form>`);
+// لكل خانة: أول تمرين متاح من النمط لم يُستعمل في اليوم، ويُفضَّل ما لم يُستعمل في الجدول بعد
+const genDays=sp=>{const used=[];return sp.days.map(([name,slots])=>{const ex=[];slots.forEach(([pat,c,lo,hi])=>{const l=(PATTERNS[pat]||[]).filter(id=>can(EX[id])&&!ex.some(e=>e[0]==id)),id=l.find(x=>!used.includes(x))||l[0];if(!id)return;used.push(id);const u=!!EX[id].unit;ex.push([id,c,u?30:lo,u?60:hi])});return{name,ex}}).filter(d=>d.ex.length)};
+F.gen=o=>{const sp=SPLITS[o.split]||SPLITS.fb,days=genDays(sp);if(!days.length){toast('أجهزتك لا تكفي لجدول بعد؛ أضف أداة أو جهازًا.');return true}
+ const p={id:'p'+uid(),name:clean(o.name,40)||sp.name,coach:clean(o.coach,40),trainee:clean(o.trainee,40),days};S.plans.push(p);S.planEdit=p.id;save();close();go('plan');toast('أنشأنا جدولك، عدّله كما تشاء');return true};
+const ORD=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع'];
+A.newPlan=()=>{const p={id:'p'+uid(),name:'جدولي',coach:'',trainee:'',days:[{name:'اليوم الأول',ex:[]}]};S.plans.push(p);S.planEdit=p.id;save();close();go('plan')};
+A.editPlan=d=>{S.planEdit=d.id;save();close();go('plan')};
+V.plan=()=>{const p=curPlan()||S.plans.at(-1);if(!p)return`<section class="band"><h1>جدولي</h1><p>لا جدول بعد.</p></section><section class="sec"><div class="row">${B('genPlan','أنشئ جدولًا من أجهزتي','pri')}${B('newPlan','جدول فارغ')}</div></section>`;
+ S.planEdit=p.id;const cur=S.program.pid==p.id,num2=(v,i,j,k,max)=>`<input type="number" inputmode="numeric" min="1" max="${max}" value="${v}" data-pe="${i},${j},${k}" aria-label="${k==1?'المجموعات':k==2?'أقل عدد':'أعلى عدد'}">`;
+ return`<section class="band"><div class="headline"><div style="display:grid;gap:12px;flex:1 1 340px"><p><a href="#workout" style="color:#fff">التمارين</a> ‹ جدول خاص</p><label class="bl">اسم الجدول<input data-pf="name" value="${esc(p.name)}" maxlength="40" style="font-size:22px;font-weight:700"></label><div class="grid">${['coach','trainee'].map(k=>`<label class="bl">${k=='coach'?'المدرب':'المتدرب'}<input data-pf="${k}" value="${esc(p[k]||'')}" maxlength="40" placeholder="اختياري"></label>`).join('')}</div></div>
+ <div class="row">${cur?'<b>برنامجك الحالي</b>':B('program','اجعله برنامجي','go',{id:p.id})}${B('sharePlan','شارك الجدول','ghost',{id:p.id})}</div></div></section>
+ <section class="sec"><p class="s">التعديل يُحفظ مباشرة. التمرين الأحمر لا تتوفر معداته في صالتك، فيُستبدل بأقرب بديل عند التمرين.</p><div class="cards plan">${p.days.map((d,i)=>`<article class="card"><div class="row" style="flex-wrap:nowrap"><input class="dname" data-pd="${i}" value="${esc(d.name)}" maxlength="40" aria-label="اسم اليوم ${ORD[i]||i+1}">${p.days.length>1?B('rmDay','حذف اليوم','link del',{i}):''}</div>
+  <ol class="pex">${d.ex.map(([id,c,lo,hi],j)=>{const e=EX[id];return e?`<li class="${can(e)?'':'na'}">${pic(id,'b','th')}<div><b>${e.ar}</b>${can(e)?'':'<small class="err">لا تتوفر معداته في صالتك</small>'}<div class="srr"><label>مجموعات ${num2(c,i,j,1,10)}</label><label>${e.unit?'ثوانٍ':'تكرار'} <span>${num2(lo,i,j,2,300)} إلى ${num2(hi,i,j,3,300)}</span></label></div></div><div class="col">${j?B('pUp','لأعلى','link',{i,j}):''}${B('pRm','حذف','link del',{i,j})}</div></li>`:''}).join('')}</ol>
+  ${d.ex.length?'':'<p class="s">لا تمارين في هذا اليوم بعد.</p>'}<div>${B('pAdd','أضف تمرينًا','pri',{i})}</div></article>`).join('')}
+  <article class="card add">${B('addDay','أضف يومًا')}</article></div></section>
+ <section class="sec tint"><div class="row">${B('genPlan','جدول جديد من أجهزتي')}${B('newPlan','جدول فارغ')}${B('rmPlan','احذف هذا الجدول','del',{id:p.id})}</div></section>`};
+function planInput(t){const p=curPlan();if(!p)return;if(t.dataset.pf)p[t.dataset.pf]=clean(t.value,40);else if(t.dataset.pd)p.days[t.dataset.pd].name=clean(t.value,40)||'يوم';else{const[i,j,k]=t.dataset.pe.split(',').map(Number),v=Math.round(+t.value);if(v>0)p.days[i].ex[j][k]=Math.min(k==1?10:300,v)}save()}
+A.addDay=()=>{const p=curPlan();p.days.push({name:'اليوم '+(ORD[p.days.length]||p.days.length+1),ex:[]});save();render()};
+A.rmDay=d=>{const l=curPlan().days,x=l.splice(d.i,1)[0];save();render();toast('حُذف اليوم',()=>l.splice(d.i,0,x))};
+A.pAdd=d=>{U.q='';U.muscle='';U.pday=+d.i;open(`<div>${head('أضف إلى '+esc(curPlan().days[d.i].name))}${library('planEx')}</div>`)};
+A.planEx=d=>{const e=EX[d.id];curPlan().days[U.pday].ex.push([d.id,3,e.unit?30:8,e.unit?60:12]);save();close();render();toast('أُضيف '+e.ar)};
+A.pUp=d=>{const l=curPlan().days[d.i].ex,j=+d.j;[l[j-1],l[j]]=[l[j],l[j-1]];save();render()};
+A.pRm=d=>{const l=curPlan().days[d.i].ex,x=l.splice(d.j,1)[0];save();render();toast('حُذف التمرين',()=>l.splice(d.j,0,x))};
+A.rmPlan=d=>{const i=S.plans.findIndex(p=>p.id==d.id),x=S.plans.splice(i,1)[0],was=S.program.pid==x.id;if(was)S.program={pid:'ppl',day:0};S.planEdit=null;save();go('workout');toast('حُذف الجدول',()=>{S.plans.splice(i,0,x);if(was)S.program={pid:x.id,day:0}})};
+
+/* مشاركة الجدول: نص للواتساب في آخره رابط يستورد الجدول، مع أي جهاز خاص يحتاجه */
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+const planLink=p=>{const ids=new Set(p.days.flatMap(d=>d.ex.map(e=>e[0]))),x=S.myEx.filter(e=>ids.has(e.id)).map(({id,ar,gear,m,sec,cue,unit})=>({id,ar,gear,m,sec,cue,unit}));return location.href.split('#')[0]+'#import='+b64(JSON.stringify({n:p.name,c:p.coach,t:p.trainee,d:p.days.map(d=>[d.name,d.ex]),x}))};
+const planShare=p=>`*${p.name}*\n`+[p.coach&&'أعدّه المدرب: '+p.coach,p.trainee&&'للمتدرب: '+p.trainee].filter(Boolean).map(l=>l+'\n').join('')+'\n'+p.days.filter(d=>d.ex.length).map(d=>`*${d.name}*\n`+d.ex.filter(e=>EX[e[0]]).map(([id,c,lo,hi],i)=>`${i+1}. ${EX[id].ar}: ${plain(setsN(c))}، من ${lo} إلى ${repsN(hi,EX[id].unit)}`).join('\n')).join('\n\n')+`\n\nافتح الرابط لإضافة الجدول إلى «حديد»:\n${planLink(p)}`;
+A.sharePlan=d=>{const p=S.plans.find(x=>x.id==d.id);if(!p.days.some(x=>x.ex.length))return toast('أضف تمرينًا إلى الجدول أولًا');open(`<div>${head('شارك الجدول')}<p class="s">أرسله إلى المتدرب أو المدرب. الرابط في آخر النص يفتح «حديد» ويضيف الجدول بضغطة.</p><label>يمكنك تعديل النص قبل نسخه<textarea id="stext" rows="11" dir="rtl">${esc(planShare(p))}</textarea></label><div class="row">${B('shareCopy','انسخ النص','pri')}<a class="btn" id="wa" target="_blank" rel="noopener">افتح واتساب</a>${B('copyLink','انسخ الرابط فقط','',{id:p.id})}</div></div>`);waLink()};
+A.copyLink=(d,el)=>{const l=planLink(S.plans.find(x=>x.id==d.id));navigator.clipboard?.writeText(l).then(()=>el.textContent='نُسخ الرابط ✓',()=>toast('تعذّر النسخ؛ انسخ النص كاملًا'))};
+// جدول وصل في رابط (#import=…): يُعرض قبل إضافته
+function inbound(){const m=location.hash.match(/^#import=(.*)$/);if(!m)return null;history.replaceState(null,'','#workout');try{const o=JSON.parse(unb64(m[1]));if(!Array.isArray(o.d)||!o.d.length)throw 0;return o}catch{toast('رابط الجدول غير صالح أو ناقص');return null}}
+function offerPlan(o){U.inPlan=o;const days=o.d.filter(d=>Array.isArray(d)&&Array.isArray(d[1])&&d[1].length);const[n,c,t]=[o.n,o.c,o.t].map(v=>esc(clean(v,40)));open(`<div>${head('وصلك جدول')}<p><b>${n||'جدول'}</b>${c?`، أعدّه المدرب ${c}`:''}${t?`، للمتدرب ${t}`:''}</p><p class="s">${daysN(days.length)}: ${days.map(d=>esc(clean(d[0],40))).join('، ')}</p><div class="row">${B('takePlan','أضفه واجعله برنامجي','pri')}${B('close','ليس الآن')}</div></div>`)}
+A.takePlan=()=>{const o=U.inPlan,map=new Map(),nm=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v)||a));if(!o)return close();
+ (Array.isArray(o.x)?o.x:[]).forEach(x=>{if(!x||!has(MUSCLES,x.m))return;const ar=clean(x.ar)||'تمرين',same=S.myEx.find(e=>e.ar==ar&&e.m==x.m);if(same){map.set(x.id,same.id);same.hidden=0;return}
+  const e={id:'u'+uid(),ar,gear:clean(x.gear,40)||ar,en:'',m:x.m,sec:(Array.isArray(x.sec)?x.sec:[]).filter(m=>has(MUSCLES,m)&&m!=x.m).slice(0,2),eq:'mach',cue:clean(x.cue,160),unit:x.unit=='s'?'s':undefined,one:x.unit=='s',v3:false,mine:1,need:'',hidden:0};map.set(x.id,e.id);S.myEx.push(e);EX[e.id]=e});
+ const days=o.d.filter(d=>Array.isArray(d)&&Array.isArray(d[1])).map(([n,ex])=>({name:clean(n,40)||'يوم',ex:ex.filter(Array.isArray).map(([id,c,lo,hi])=>{lo=nm(lo,1,300);hi=nm(hi,1,300);return[map.get(id)||(has(EX,id)&&!EX[id].mine?id:null),nm(c,1,10),Math.min(lo,hi),Math.max(lo,hi)]}).filter(e=>e[0])})).filter(d=>d.ex.length);
+ close();if(!days.length)return toast('لا تمارين صالحة في هذا الجدول');
+ const p={id:'p'+uid(),name:clean(o.n,40)||'جدول',coach:clean(o.c,40),trainee:clean(o.t,40),days};S.plans.push(p);S.program={pid:p.id,day:0};U.inPlan=null;save();render();toast('أُضيف الجدول وصار برنامجك')};
+
+/* ───────── الاستيراد من تطبيق صحتي ─────────
+   المتصفح لا يصل إلى HealthKit، فنقرأ ملف «تصدير كل البيانات الصحية» (export.zip أو export.xml) داخل المتصفح، ولا يُرفع إلى أي مكان. */
+A.health=()=>{if(S.demo)return open(`<div>${head('الاستيراد من تطبيق صحتي')}<p>أنشئ ملفك أولًا حتى لا تختلط قراءاتك بالبيانات التجريبية.</p><div class="row">${B('start','ابدأ ببياناتك','pri')}</div></div>`);
+ open(`<div>${head('الاستيراد من تطبيق صحتي')}<p class="s">المواقع لا تستطيع قراءة تطبيق صحتي مباشرة، لكن يمكنك تصدير بياناتك منه ثم فتحها هنا:</p><ol class="steps"><li>افتح تطبيق صحتي واضغط صورتك أعلى الشاشة.</li><li>اختر «تصدير كل البيانات الصحية» أسفل الصفحة ثم «تصدير»، وانتظر حتى يجهز الملف.</li><li>اختر «حفظ في الملفات».</li><li>ارجع إلى هنا واختر الملف export.zip.</li></ol>
+ <label>ملف التصدير<input id="hkfile" type="file" accept=".zip,.xml,application/zip,text/xml"></label><p class="s">يُقرأ الملف داخل متصفحك ولا يُرفع إلى أي مكان. الملف الكبير قد يأخذ دقيقة.</p><div id="hkout" aria-live="polite"></div></div>`)};
+async function readHealth(f){const out=$('#hkout');if(!f||!out)return;out.innerHTML='<p>يُقرأ الملف… <b id="hkp">0%</b></p>';let last=-1;
+ try{const r=await parseHealth(f,x=>{const v=Math.floor(x*100);if(v!=last){last=v;const b=$('#hkp');if(b)b.textContent=v+'%'}});U.hk=r;if($('#hkout'))$('#hkout').innerHTML=hkForm(r)}
+ catch(x){console.warn(x);if($('#hkout'))$('#hkout').innerHTML=`<p class="err">${x?.message?.[0]=='!'?x.message.slice(1):'تعذّرت قراءة الملف. اختر export.zip كما حفظته، أو export.xml بعد فك الضغط.'}</p>`}}
+const HK_TYPE={Running:'run',Walking:'walk',Hiking:'walk',Cycling:'bike',Elliptical:'elliptical',StairClimbing:'stairs',Stairs:'stairs',Rowing:'row',Swimming:'swim',JumpRope:'rope',HighIntensityIntervalTraining:'hiit',MixedCardio:'hiit',Soccer:'football'};
+const HK_LEN={km:1,mi:1.609344,m:.001,yd:.0009144,ft:.0003048,cm:1e-5},HK_EN={kcal:1,Cal:1,kJ:1/4.184,cal:.001};
+const attrs=t=>{const o={};for(const m of t.matchAll(/(\w+)="([^"]*)"/g))o[m[1]]=m[2];return o};
+async function parseHealth(f,prog){
+ const head4=new Uint8Array(await f.slice(0,4).arrayBuffer()),zip=head4[0]==0x50&&head4[1]==0x4b;let src=f,method=0;
+ if(zip){const z=await zipEntry(f);if(!z)throw Error('!لم نجد ملف export.xml داخل الملف المضغوط.');src=f.slice(z.start,z.start+z.size);method=z.method;if(method&&method!=8)throw Error('!طريقة ضغط غير معروفة. افتح الملف في تطبيق الملفات ليُفك، ثم اختر export.xml.')}
+ let n=0,st=src.stream().pipeThrough(new TransformStream({transform(c,q){n+=c.byteLength;prog(n/src.size);q.enqueue(c)}}));
+ if(method==8){if(typeof DecompressionStream=='undefined')throw Error('!متصفحك لا يفك الضغط. افتح الملف في تطبيق الملفات ليُفك، ثم اختر export.xml.');st=st.pipeThrough(new DecompressionStream('deflate-raw'))}
+ const R={w:{},bf:{},waist:{},h:null,hd:'',cardio:[],skip:{}},rd=st.pipeThrough(new TextDecoderStream()).getReader(),
+  rec=/<Record type="HKQuantityTypeIdentifier(BodyMass|BodyFatPercentage|WaistCircumference|Height)"[^>]*>/g,wre=/<Workout\s[^>]*>|<WorkoutStatistics\s[^>]*>|<\/Workout>|<WorkoutActivity\s[^>]*>|<\/WorkoutActivity>/g;
+ let tail='',wk=null;
+ // أبكر قراءة في اليوم، كما يُقاس الوزن عادة صباحًا
+ const keep=(o,d,t,v)=>{if(!o[d]||t<o[d][0])o[d]=[t,v]};
+ const endW=()=>{const W=wk,a=W.a,k=(a.workoutActivityType||'').replace('HKWorkoutActivityType',''),type=has(HK_TYPE,k)?HK_TYPE[k]:null;wk=null;
+  if(!type){const g=/Strength|CoreTraining/.test(k)?'strength':'other';R.skip[g]=(R.skip[g]||0)+1;return}
+  const d=(a.startDate||'').slice(0,10),min=!/^\d{4}-\d\d-\d\d$/.test(d)?0:+a.duration*({s:1/60,sec:1/60,h:60,hr:60}[a.durationUnit]||1);if(!d||!(min>=1))return;
+  // إحصاءات التمرين نفسه، وإلا مجموع أنشطته (التمارين متعددة الرياضات في الإصدارات الأحدث)
+  const st=re=>{const t=W.s.filter(x=>re.test(x.type));return t.length?t:W.sa.filter(x=>re.test(x.type))},sum=(l,u)=>l.reduce((v,x)=>v+(+x.sum||0)*(u[x.unit]??1),0),hr=st(/IdentifierHeartRate$/)[0],
+   km=a.totalDistance?+a.totalDistance*(HK_LEN[a.totalDistanceUnit]??1):sum(st(/Distance/),HK_LEN),
+   kcal=a.totalEnergyBurned?+a.totalEnergyBurned*(HK_EN[a.totalEnergyBurnedUnit]??1):sum(st(/ActiveEnergyBurned/),HK_EN);
+  R.cardio.push({date:d,type,min:Math.round(min),km:km>0?+km.toFixed(2):'',hr:hr&&+hr.average>0?Math.round(+hr.average):'',kcal:kcal>0?Math.round(kcal):0,key:a.startDate+'|'+k})};
+ const scan=x=>{for(const m of x.matchAll(rec)){const a=attrs(m[0]),t=a.startDate||'',d=t.slice(0,10),v=+a.value;if(!/^\d{4}-\d\d-\d\d$/.test(d)||!(v>0))continue;
+   if(m[1]=='BodyMass'){const kg=v*({lb:.45359237,g:.001,st:6.35029318}[a.unit]||1);if(kg>20&&kg<400)keep(R.w,d,t,kg)}
+   else if(m[1]=='BodyFatPercentage'){const p=v<=1?v*100:v;if(p>2&&p<70)keep(R.bf,d,t,p)}
+   else{const cm=v*({m:100,in:2.54,ft:30.48,mm:.1}[a.unit]||1);if(m[1]=='Height'){if(cm>90&&cm<250&&t>=R.hd){R.h=cm;R.hd=t}}else if(cm>40&&cm<250)keep(R.waist,d,t,cm)}}
+  for(const m of x.matchAll(wre)){const t=m[0];if(t=='</Workout>'){if(wk)endW()}else if(t=='</WorkoutActivity>'){if(wk)wk.in=0}else if(t.startsWith('<WorkoutStatistics')){if(wk)(wk.in?wk.sa:wk.s).push(attrs(t))}else if(t.startsWith('<WorkoutActivity')){if(wk&&!t.endsWith('/>'))wk.in=1}else{if(wk)endW();wk={a:attrs(t),s:[],sa:[],in:0};if(t.endsWith('/>'))endW()}}};
+ for(;;){const{value,done}=await rd.read();if(done)break;const t=tail+value;let c=t.lastIndexOf('\n');if(c<0)c=t.lastIndexOf('>');if(c<0){tail=t;continue}scan(t.slice(0,c+1));tail=t.slice(c+1)}
+ scan(tail);if(wk)endW();return R}
+// موضع export.xml في الملف المضغوط من الفهرس المركزي، مع دعم ZIP64 للملفات الكبيرة
+async function zipEntry(f){const n=Math.min(f.size,66000),b=new DataView(await f.slice(f.size-n).arrayBuffer());let e=-1;for(let i=n-22;i>=0;i--)if(b.getUint32(i,true)==0x06054b50){e=i;break}if(e<0)return null;
+ let cds=b.getUint32(e+12,true),cdo=b.getUint32(e+16,true);
+ if((cdo==0xFFFFFFFF||cds==0xFFFFFFFF)&&e>=20&&b.getUint32(e-20,true)==0x07064b50){const z=Number(b.getBigUint64(e-12,true)),y=new DataView(await f.slice(z,z+56).arrayBuffer());cds=Number(y.getBigUint64(40,true));cdo=Number(y.getBigUint64(48,true))}
+ const cd=new DataView(await f.slice(cdo,cdo+cds).arrayBuffer()),td=new TextDecoder();let best=null;
+ for(let p=0;p+46<=cd.byteLength&&cd.getUint32(p,true)==0x02014b50;){const meth=cd.getUint16(p+10,true),nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true),name=td.decode(new Uint8Array(cd.buffer,cd.byteOffset+p+46,nl));let cs=cd.getUint32(p+20,true),us=cd.getUint32(p+24,true),off=cd.getUint32(p+42,true);
+  for(let q=p+46+nl,qe=q+xl;q+4<=qe;){const id=cd.getUint16(q,true),sz=cd.getUint16(q+2,true);if(id==1){let r=q+4;if(us==0xFFFFFFFF){us=Number(cd.getBigUint64(r,true));r+=8}if(cs==0xFFFFFFFF){cs=Number(cd.getBigUint64(r,true));r+=8}if(off==0xFFFFFFFF)off=Number(cd.getBigUint64(r,true))}q+=4+sz}
+  if(/\.xml$/i.test(name)&&!/cda|__MACOSX|\/\._/i.test(name)&&(!best||us>best.us))best={meth,cs,us,off};p+=46+nl+xl+cl}
+ if(!best)return null;const lh=new DataView(await f.slice(best.off,best.off+30).arrayBuffer());if(lh.getUint32(0,true)!=0x04034b50)return null;
+ return{start:best.off+30+lh.getUint16(26,true)+lh.getUint16(28,true),size:best.cs,method:best.meth}}
+const hkForm=r=>{const k=o=>Object.keys(o).sort(),dd=d=>`${dShort.format(at(d))} ${d.slice(0,4)}`,span=l=>!l.length?'':l[0]==l.at(-1)?dd(l[0]):`من ${dd(l[0])} إلى ${dd(l.at(-1))}`,cd=r.cardio.map(c=>c.date).sort(),
+  rows=[['w','الوزن',k(r.w)],['bf','نسبة الدهون',k(r.bf)],['waist','محيط الخصر',k(r.waist)],['cardio','جلسات الكارديو',cd]].filter(x=>x[2].length),sk=r.skip;
+ if(!rows.length&&!r.h)return'<p class="err">لم نجد في الملف وزنًا ولا قياسات ولا جلسات كارديو.</p>';
+ return`<form id="hk" class="form"><fieldset class="pick"><legend>ما الذي تستورده؟</legend>${rows.map(([n,t,l])=>`<label class="opt"><input type="checkbox" name="${n}" checked><span><b>${t}: ${N(l.length)}</b><small>${span(l)}</small></span></label>`).join('')}${r.h?`<label class="opt"><input type="checkbox" name="h"${Math.abs(r.h-S.profile.height)>=1?' checked':''}><span><b>الطول: ${N(r.h,0)} سم</b><small>في ملفك الآن ${N(S.profile.height)} سم</small></span></label>`:''}</fieldset>
+ <label>استورد ما بعد تاريخ<input type="date" name="from" value="${ago(365)}" max="${iso()}"></label>
+ ${sk.strength||sk.other?`<p class="s">${[sk.strength&&`تُترك تمارين القوة (${N(sk.strength)}) لأن تطبيق صحتي لا يحفظ مجموعاتها وأوزانها`,sk.other&&`وأنشطة أخرى لا يتتبعها حديد (${N(sk.other)})`].filter(Boolean).join('، ')}.</p>`:''}
+ <p class="s">لا تُستبدل قراءة سجلتها بنفسك في اليوم نفسه، ولا تتكرر جلسة كارديو موجودة.</p><div class="row"><button class="pri">استورد</button></div></form>`};
+F.hk=o=>{const r=U.hk,from=o.from||'0000',today=iso(),c={read:0,cardio:0,same:0};if(!r)return;
+ const body=(n,field)=>{if(!o[n])return;Object.entries(r[n]).forEach(([d,[,v]])=>{if(d<from||d>today)return;let b=S.body.find(x=>x.date==d&&!x.demo);if(!b){b={id:uid(),date:d};S.body.push(b)}if(b[field]==null||b[field]===''){b[field]=+v.toFixed(1);c.read++}else c.same++})};
+ body('w','weight');body('bf','bf');body('waist','waist');
+ if(o.cardio)r.cardio.forEach(x=>{if(x.date<from||x.date>today)return;if(S.cardio.some(y=>y.hk==x.key||y.date==x.date&&y.type==x.type&&Math.abs(y.min-x.min)<=3)){c.same++;return}
+  S.cardio.push({id:uid(),date:x.date,type:x.type,min:x.min,km:x.km,hr:x.hr,kcal:x.kcal||Calc.cardioKcal(x.type,x.min,x.km,kg()),hk:x.key});c.cardio++});
+ if(o.h&&r.h)S.profile.height=Math.round(r.h);
+ S.body.sort(by);S.cardio.sort(by);U.hk=null;
+ const qn=n=>count(n,'قياس واحد','قياسان','قياسات','قياسًا'),cn=n=>count(n,'جلسة كارديو واحدة','جلستا كارديو','جلسات كارديو','جلسة كارديو');
+ toast(c.read||c.cardio?`استُورد ${[c.read&&qn(c.read),c.cardio&&cn(c.cardio)].filter(Boolean).join(' و')}${c.same?`، وتُرك ${N(c.same)} مسجلًا من قبل`:''}`:c.same?'كل ما في الملف مسجل عندك من قبل':'لا جديد في الفترة التي اخترتها')};
 
 /* ───────── مؤقت الراحة ───────── */
 let end=0,ac;
@@ -346,10 +503,12 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.id=='fq'){U.fq=t.value;$('#flist').innerHTML=foodList()}
  else if(t.id=='f-g'&&$('#fsum'))fsum();
  else if(t.id=='stext')waLink();
+ else if(t.dataset.pf||t.dataset.pd||t.dataset.pe)planInput(t);
  else if('calc'in t.dataset)calc()});
-addEventListener('hashchange',()=>{U.limit=8;U.q='';U.muscle='';if(route()=='food')U.date=iso();if($('#dlg').open)close();render();scrollTo(0,0)});
+document.addEventListener('change',e=>{if(e.target.id=='hkfile')readHealth(e.target.files[0])});
+addEventListener('hashchange',()=>{const inb=inbound();U.limit=8;U.q='';U.muscle='';if(route()=='food')U.date=iso();if($('#dlg').open)close();render();scrollTo(0,0);if(inb)offerPlan(inb)});
 // نافذتان مفتوحتان: خذ آخر حفظ
-addEventListener('storage',e=>{if(e.key==KEY&&e.newValue){S={...blank(),...JSON.parse(e.newValue)};render()}});
-render();
+addEventListener('storage',e=>{if(e.key==KEY&&e.newValue){S={...blank(),...JSON.parse(e.newValue)};regEx();render()}});
+{const inb=inbound();render();if(inb)offerPlan(inb)}
 if('serviceWorker'in navigator&&!inframe&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

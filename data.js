@@ -1,9 +1,29 @@
 // بيانات ثابتة: العضلات، التمارين، البرامج، الأطعمة، أنواع الكارديو
 const MUSCLES = { chest:'الصدر', back:'الظهر', traps:'الترابيس', shoulders:'الأكتاف', biceps:'البايسبس', triceps:'الترايسبس', forearms:'الساعد', abs:'البطن', quads:'الفخذ الأمامي', hams:'الفخذ الخلفي', glutes:'المؤخرة', calves:'السمانة' };
 const EQUIP = { bar:'بار', db:'دمبل', cable:'كيبل', mach:'جهاز', bw:'وزن الجسم' };
+// معدات الصالة التي يختارها المستخدم في «صالتي»: أوزان حرة وملحقاتها، ثم أجهزة
+const GEAR = {
+ free:[['bar','بار وأقراص'],['db','دنابل'],['bench','مقعد مستوٍ'],['incline','مقعد قابل للإمالة'],['rack','رف سكوات'],['pullbar','عقلة'],['dipbar','متوازي'],['preach','مقعد الارتكاز'],['hyper','مقعد تمديد الظهر']],
+ mach:[['cable','كيبل كروس (بكرتان)'],['lat','جهاز السحب العلوي'],['lowrow','جهاز السحب الأرضي'],['rowmach','جهاز السحب المسنود'],['assist','جهاز العقلة المساعدة'],['chestpress','جهاز ضغط الصدر'],['pecdeck','جهاز الفراشة'],['shpress','جهاز ضغط الأكتاف'],['smith','جهاز سميث'],['legpress','جهاز ضغط الأرجل'],['hack','جهاز الهاك سكوات'],['legext','جهاز فرد الأرجل'],['legcurl','جهاز ثني الأرجل'],['abduct','جهاز فتح الأرجل'],['calfst','جهاز السمانة واقفًا'],['calfseat','جهاز السمانة جالسًا'],['abmach','جهاز البطن']],
+};
+const GEAR_NAME = Object.fromEntries([...GEAR.free,...GEAR.mach]);
+// ما يحتاجه التمرين من المعدات: «+» معًا، و«|» بديل. التمرين غير المذكور يكفيه وزن الجسم
+const NEED = { bench:'bar+bench', incbench:'bar+incline', dbpress:'db+bench', incdb:'db+incline', fly:'cable', pecdeck:'pecdeck', dips:'dipbar', deadlift:'bar', row:'bar', pullup:'pullbar', latpull:'lat|cable', cablerow:'lowrow|cable', dbrow:'db+bench', shrug:'db', facepull:'cable', ohp:'bar', dbohp:'db+bench|db+incline', lateral:'db', reardelt:'db', curl:'bar', dbcurl:'db', hammer:'db', preacher:'bar+preach', pushdown:'cable', skull:'bar+bench', overext:'cable', wrist:'db', squat:'bar+rack', frontsq:'bar+rack', legpress:'legpress', hack:'hack', legext:'legext', lunge:'db', rdl:'bar', legcurl:'legcurl', hipthrust:'bar+bench', calf:'calfst', seatcalf:'calfseat', crunch:'cable', legraise:'pullbar',
+ mchest:'chestpress', smithbench:'smith+bench', mrow:'rowmach', assistpu:'assist', backext:'hyper', mshoulder:'shpress', cablelat:'cable', revdeck:'pecdeck', cablecurl:'cable', smithsq:'smith', goblet:'db', dbrdl:'db', abduct:'abduct', abmach:'abmach', dbtri:'db' };
+// أنماط الحركة بترتيب التفضيل: منها يُختار بديل التمرين غير المتاح، ويُبنى الجدول التلقائي
+const PATTERNS = {
+ hpress:['bench','dbpress','smithbench','mchest','pushup'], ipress:['incbench','incdb','smithbench','mchest','dbpress','pushup'], fly:['fly','pecdeck'],
+ vpress:['ohp','dbohp','mshoulder'], lateral:['lateral','cablelat'], rear:['facepull','revdeck','reardelt'], triext:['pushdown','overext','skull','dbtri','dips','diamond'],
+ vpull:['pullup','latpull','assistpu'], hpull:['row','cablerow','mrow','dbrow'], traps:['shrug'], curl:['curl','dbcurl','hammer','cablecurl','preacher'],
+ squat:['squat','hack','legpress','smithsq','frontsq','goblet','lunge','bwsquat'], quad:['legext','lunge','goblet','bwsquat'], hinge:['rdl','deadlift','dbrdl','backext'],
+ kneeflex:['legcurl','dbrdl','rdl'], glute:['hipthrust','bridge','abduct'], calf:['calf','seatcalf','bwcalf'], core:['crunch','legraise','abmach','plank'], forearm:['wrist'],
+};
+const PAT = {};Object.entries(PATTERNS).forEach(([k,l])=>l.forEach(id=>PAT[id]||=k));
+// تمارين بلا مجسم ثلاثي الأبعاد بعد: تظهر بخريطة العضلات
+const NO3D = ['mchest','smithbench','mrow','assistpu','backext','mshoulder','cablelat','revdeck','cablecurl','smithsq','goblet','dbrdl','abduct','abmach','dbtri','diamond','bwcalf'];
 // [المعرف، الاسم، الاسم الإنجليزي، العضلة الأساسية، المساعدة، الأداة، تلميح الأداء، الوحدة (s = ثوانٍ)]
 // جزء محدد من العضلة يظهر اسمه بدل اسم العضلة، ويُلوَّن وحده في المجسم
-const PARTS = { rear:'الكتف الخلفي' }, FOCUS = { facepull:'rear', reardelt:'rear' };
+const PARTS = { rear:'الكتف الخلفي' }, FOCUS = { facepull:'rear', reardelt:'rear', revdeck:'rear' };
 const musName = e => e.part ? PARTS[e.part] : MUSCLES[e.m];
 const EXERCISES = [
  ['bench','ضغط البنش بالبار','Barbell Bench Press','chest','triceps,shoulders','bar','ثبّت لوحي الكتف للخلف، وأنزل البار إلى منتصف الصدر والقدمان ثابتتان.'],
@@ -12,6 +32,8 @@ const EXERCISES = [
  ['incdb','ضغط دمبل مائل','Incline Dumbbell Press','chest','shoulders,triceps','db','لا ترفع المقعد أكثر من 30 إلى 35 درجة كي لا ينتقل الحمل للكتف.'],
  ['fly','تفتيح كيبل','Cable Fly','chest','shoulders','cable','انحناء خفيف ثابت في المرفق، واعصر الصدر ثانية في المنتصف.'],
  ['pecdeck','جهاز الفراشة','Pec Deck','chest','shoulders','mach','ثبّت الظهر على المسند وتحكّم في العودة.'],
+ ['mchest','ضغط صدر بالجهاز','Machine Chest Press','chest','triceps,shoulders','mach','اضبط المقعد حتى تكون المقابض بمستوى منتصف الصدر، وادفع دون قفل المرفقين.'],
+ ['smithbench','بنش سميث','Smith Machine Bench Press','chest','triceps,shoulders','mach','أنزل البار إلى منتصف الصدر ولوحا الكتف مشدودان للخلف.'],
  ['dips','المتوازي','Dips','chest','triceps,shoulders','bw','مِل للأمام قليلًا للصدر، وابقَ مستقيمًا للترايسبس.'],
  ['pushup','تمرين الضغط','Push-up','chest','triceps,shoulders,abs','bw','الجسم خط مستقيم من الرأس للكعب، والصدر يقترب من الأرض.'],
  ['deadlift','الرفعة المميتة','Deadlift','back','hams,glutes,quads,traps','bar','البار ملاصق للساق، والظهر مستقيم، والذراعان مستقيمتان، وادفع الأرض بقدميك.'],
@@ -20,37 +42,52 @@ const EXERCISES = [
  ['latpull','سحب أمامي','Lat Pulldown','back','biceps','cable','اسحب إلى أعلى الصدر دون ميل كبير للخلف.'],
  ['cablerow','سحب أرضي','Seated Cable Row','back','biceps','cable','افتح الصدر واعصر لوحي الكتف في نهاية السحب.'],
  ['dbrow','سحب دمبل فردي','One-arm Dumbbell Row','back','biceps','db','اسحب المرفق نحو الورك لا نحو الكتف.'],
+ ['mrow','سحب بالجهاز المسنود','Chest-Supported Machine Row','back','biceps','mach','الصدر على المسند، واسحب المرفقين للخلف واعصر لوحي الكتف.'],
+ ['assistpu','عقلة مساعدة بالجهاز','Assisted Pull-up','back','biceps','mach','اختر وزن مساعدة يسمح بمدى كامل، وقلّله كلما قويت.'],
+ ['backext','تمديد الظهر','Back Extension','back','glutes,hams','bw','انزل من الورك والظهر مستقيم، واصعد حتى يستقيم الجسم دون تقويس.'],
  ['shrug','رفع الترابيس','Shrug','traps','forearms','db','ارفع الكتفين عموديًا دون تدوير وتوقّف ثانية في الأعلى.'],
  ['facepull','سحب للوجه','Face Pull','shoulders','traps','cable','اسحب نحو الجبهة مع تدوير اليدين للخارج.'],
  ['ohp','ضغط أكتاف بالبار','Overhead Press','shoulders','triceps','bar','شد البطن والمؤخرة، والبار يمر قريبًا من الوجه.'],
  ['dbohp','ضغط أكتاف دمبل','Dumbbell Shoulder Press','shoulders','triceps','db','أنزل إلى ما بين الأذن والكتف دون ألم، ولا تقوّس أسفل الظهر.'],
  ['lateral','رفرفة جانبية','Lateral Raise','shoulders','','db','وزن خفيف، وقُد الحركة بالمرفق حتى مستوى الكتف.'],
  ['reardelt','رفرفة خلفية','Rear Delt Fly','shoulders','traps','db','انحنِ من الورك وافتح الذراعين دون أرجحة.'],
+ ['mshoulder','ضغط أكتاف بالجهاز','Machine Shoulder Press','shoulders','triceps','mach','ابدأ والمقابض بمستوى الكتف والظهر ملاصق للمسند، ولا تقفل المرفقين في الأعلى.'],
+ ['cablelat','رفرفة جانبية بالكيبل','Cable Lateral Raise','shoulders','','cable','قف جانبًا للبكرة المنخفضة، وارفع حتى مستوى الكتف دون أرجحة.'],
+ ['revdeck','فراشة عكسية','Reverse Pec Deck','shoulders','traps','mach','اجلس مواجهًا للمسند، وافتح الذراعين للخلف بمرفق شبه مفرود.'],
  ['curl','بايسبس بالبار','Barbell Curl','biceps','forearms','bar','المرفقان ثابتان بجانب الجسم، والنزول ببطء.'],
  ['dbcurl','بايسبس دمبل','Dumbbell Curl','biceps','forearms','db','لُف الرسغ للخارج أثناء الصعود.'],
  ['hammer','بايسبس مطرقة','Hammer Curl','biceps','forearms','db','راحة اليد للداخل طوال الحركة.'],
  ['preacher','بايسبس ارتكاز','Preacher Curl','biceps','','bar','لا تفرد المرفق بعنف في الأسفل.'],
+ ['cablecurl','بايسبس كيبل','Cable Curl','biceps','forearms','cable','المرفقان ثابتان بجانب الجسم، والشد ثابت طوال الحركة.'],
  ['pushdown','ترايسبس كيبل','Triceps Pushdown','triceps','','cable','ثبّت المرفقين وافرد الذراع بالكامل.'],
  ['skull','ترايسبس بار مستلقيًا','Skull Crusher','triceps','','bar','أنزل البار خلف الجبهة قليلًا، والعضد ثابت.'],
  ['overext','ترايسبس فوق الرأس','Overhead Triceps Extension','triceps','','cable','اشعر بالتمدد في الأسفل وأبقِ المرفقين قريبين.'],
+ ['dbtri','ترايسبس دمبل فوق الرأس','Dumbbell Overhead Triceps Extension','triceps','','db','أمسك الدمبل بيديك فوق الرأس، وأنزله خلف الرأس والعضد ثابت.'],
+ ['diamond','ضغط ضيق للترايسبس','Close-Grip Push-up','triceps','chest,shoulders','bw','اليدان تحت الصدر متقاربتان، والمرفقان قريبان من الجسم.'],
  ['wrist','ثني الرسغ','Wrist Curl','forearms','','db','راحة اليد للأعلى والساعد ثابت على الفخذ، ومدى كامل بوزن خفيف وتكرارات عالية.'],
  ['squat','سكوات خلفي','Back Squat','quads','glutes,hams','bar','انزل حتى يوازي الفخذ الأرض، والركبة باتجاه أصابع القدم.'],
  ['frontsq','سكوات أمامي','Front Squat','quads','glutes,abs','bar','المرفقان مرفوعان والجذع عمودي قدر الإمكان.'],
  ['legpress','ضغط الأرجل','Leg Press','quads','glutes','mach','لا ترفع أسفل الظهر عن المقعد ولا تقفل الركبة بقوة.'],
  ['hack','هاك سكوات','Hack Squat','quads','glutes','mach','انزل ببطء، والكعب ثابت على المنصة.'],
+ ['smithsq','سكوات سميث','Smith Machine Squat','quads','glutes,hams','mach','القدمان أمام البار قليلًا، وانزل حتى يوازي الفخذ الأرض.'],
  ['legext','فرد الأرجل','Leg Extension','quads','','mach','توقّف ثانية في الأعلى ثم انزل ببطء.'],
  ['lunge','طعن ثابت بالدمبل','Dumbbell Stationary Lunge','quads','glutes,hams','db','قدم أمام الأخرى دون تحريكهما، وانزل حتى تقترب الركبة الخلفية من الأرض.'],
  ['bwsquat','سكوات بوزن الجسم','Bodyweight Squat','quads','glutes','bw','الوزن على منتصف القدم والصدر مرفوع.'],
+ ['goblet','سكوات كأس بالدمبل','Goblet Squat','quads','glutes','db','أمسك الدمبل عند الصدر، وانزل والجذع مرفوع والركبة باتجاه الأصابع.'],
  ['rdl','رفعة رومانية','Romanian Deadlift','hams','glutes,back','bar','البار ملاصق للساق والظهر مستقيم، وادفع الورك للخلف مع انحناء بسيط في الركبة.'],
+ ['dbrdl','رفعة رومانية بالدمبل','Dumbbell Romanian Deadlift','hams','glutes,back','db','الدنابل قريبة من الساق والظهر مستقيم، وادفع الورك للخلف.'],
  ['legcurl','ثني الأرجل','Leg Curl','hams','','mach','لا ترفع الورك، وتحكّم في العودة.'],
  ['hipthrust','دفع الورك','Hip Thrust','glutes','hams','bar','ضع وسادة على البار فوق الورك، والذقن للأسفل، واعصر المؤخرة في الأعلى ثانية.'],
  ['bridge','جسر المؤخرة','Glute Bridge','glutes','hams','bw','ادفع بالكعبين حتى يستقيم الجسم من الكتف للركبة.'],
+ ['abduct','فتح الأرجل بالجهاز','Hip Abduction Machine','glutes','','mach','افتح ببطء وتوقف ثانية، ولا تدفع بالجذع.'],
  ['calf','سمانة واقفًا','Standing Calf Raise','calves','','mach','مدى كامل، مع تمدد في الأسفل وتوقّف في الأعلى.'],
  ['seatcalf','سمانة جالسًا','Seated Calf Raise','calves','','mach','ارفع الكعب لأقصى مدى ثم أنزله حتى التمدد، بتكرارات بطيئة من 12 إلى 20.'],
+ ['bwcalf','سمانة بوزن الجسم','Bodyweight Calf Raise','calves','','bw','قف بمقدمة القدم على درجة، وانزل حتى التمدد ثم ارتفع لأعلى ما تستطيع.'],
  ['plank','بلانك','Plank','abs','','bw','اثبت من 30 إلى 60 ثانية مع شد البطن والمؤخرة، ولا تترك الورك يهبط.','s'],
  ['crunch','بطن كيبل','Cable Crunch','abs','','cable','اثنِ العمود الفقري لا الورك.'],
+ ['abmach','بطن بالجهاز','Ab Crunch Machine','abs','','mach','اثنِ الجذع بعضلات البطن لا بسحب الذراعين.'],
  ['legraise','رفع الأرجل معلقًا','Hanging Leg Raise','abs','forearms','bw','ارفع الحوض أيضًا في نهاية الحركة دون أرجحة.'],
-].map(([id,ar,en,m,sec,eq,cue,unit])=>({id,ar,en,m,sec:sec?sec.split(','):[],eq,cue,unit,part:FOCUS[id],one:unit=='s'}));
+].map(([id,ar,en,m,sec,eq,cue,unit])=>({id,ar,en,m,sec:sec?sec.split(','):[],eq,cue,unit,part:FOCUS[id],one:unit=='s',v3:!NO3D.includes(id),need:NEED[id]||'',pat:PAT[id]}));
 const EX = Object.fromEntries(EXERCISES.map(e=>[e.id,e]));
 
 // أيام البرنامج: [تمرين، مجموعات، أقل تكرار، أعلى تكرار]
@@ -70,6 +107,23 @@ const PROGRAMS = [
  {id:'home',name:'المنزل بلا أدوات',level:'كل المستويات، 3 أيام',about:'وزن الجسم فقط، وزِد التكرارات أسبوعًا بعد أسبوع.',days:[
   {name:'تمرين المنزل',ex:[['pushup',4,8,20],['bwsquat',4,15,25],['bridge',3,12,20],['plank',3,30,60]]}]},
 ];
+
+// قوالب الجدول التلقائي من «صالتي»: لكل يوم [نمط الحركة، مجموعات، أقل تكرار، أعلى تكرار]
+const SPLITS = {
+ fb:{name:'الجسم كاملًا',hint:'مبتدئ، 3 أيام',days:[
+  ['الجسم كاملًا (أ)',[['squat',3,5,8],['hpress',3,5,8],['hpull',3,6,10],['lateral',2,12,15],['curl',2,10,12],['core',3,12,15]]],
+  ['الجسم كاملًا (ب)',[['hinge',3,5,8],['vpress',3,6,10],['vpull',3,6,10],['quad',2,10,12],['triext',2,10,12],['calf',3,12,15]]],
+  ['الجسم كاملًا (ج)',[['squat',3,8,10],['ipress',3,8,10],['hpull',3,8,12],['glute',3,8,12],['rear',2,12,15],['core',3,12,15]]]]},
+ ul:{name:'علوي وسفلي',hint:'متوسط، 4 أيام',days:[
+  ['علوي (أ)',[['hpress',4,5,8],['hpull',4,5,8],['vpress',3,6,10],['vpull',3,6,10],['curl',3,8,12],['triext',3,8,12]]],
+  ['سفلي (أ)',[['squat',4,5,8],['hinge',3,6,10],['squat',3,8,12],['kneeflex',3,8,12],['calf',4,8,12]]],
+  ['علوي (ب)',[['ipress',4,8,12],['hpull',4,8,12],['lateral',4,12,15],['fly',3,12,15],['curl',3,10,12],['triext',3,10,12]]],
+  ['سفلي (ب)',[['hinge',3,5,8],['squat',3,8,12],['quad',3,12,15],['glute',3,8,12],['calf',4,12,20],['core',3,10,15]]]]},
+ ppl:{name:'دفع، سحب، أرجل',hint:'متوسط، 3 أيام أو 6',days:[
+  ['يوم الدفع',[['hpress',4,6,8],['ipress',3,8,12],['vpress',3,8,12],['lateral',4,12,15],['triext',3,10,15],['triext',3,10,15]]],
+  ['يوم السحب',[['hpull',4,6,8],['vpull',3,8,12],['hpull',3,8,12],['rear',3,12,15],['curl',3,8,12],['curl',3,10,12]]],
+  ['يوم الأرجل',[['squat',4,6,8],['hinge',3,8,10],['squat',3,10,12],['kneeflex',3,10,12],['calf',4,10,15],['core',3,12,15]]]]},
+};
 
 // معدلات الجهد (MET) تقريبية؛ الجري والمشي يُحسبان من السرعة
 const CARDIO = { run:['جري',9.8,1], walk:['مشي',3.8,1], bike:['دراجة',7.5,1], elliptical:['إليبتيكال',5,1], stairs:['صعود الدرج',9,0], row:['تجديف',7,1], swim:['سباحة',6,1], rope:['نط الحبل',11,0], hiit:['تدريب متقطع HIIT',8,0], football:['كرة قدم',7,0] };
