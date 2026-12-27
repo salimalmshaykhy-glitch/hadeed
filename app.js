@@ -126,7 +126,7 @@ V.today=()=>{
  const left=t.k-k,togo=wp.length&&p.goalWeight?tr.at(-1).v-p.goalWeight:null,eta=togo&&rate&&togo*rate<0?Math.abs(togo/rate):0;
  return`<section class="band hero${lead?'':' body'}"><div><p>${a?'تمرين جارٍ الآن':dLong.format(new Date)}</p><h1>${esc(a?a.name:d.name)}</h1>
  <p>${a?`أنجزت ${setsN(nsets(a))} حتى الآن.`:`${exN(d.ex.length)}، تبدأ بـ${EX[d.ex[0][0]].ar}${sg&&lead==d.ex[0]?` بوزن <b>${N(g,2)} كجم</b>`:''}.`}</p>${lead?`<p class="s">${sg?perSide(g):'لا سجل لهذا التمرين بعد: ابدأ بالبار وحده ثم زد تدريجيًا.'}</p>`:''}
- <div class="row">${a?'<a class="btn go" href="#workout">أكمل التمرين</a>':B('startDay','ابدأ التمرين','go')}<a class="btn" href="#workout" style="background:#ffffff26;color:#fff">${a?'التفاصيل':'غيّر التمرين'}</a></div></div>
+ <div class="row">${a?'<a class="btn go" href="#workout">أكمل التمرين</a>':B('startDay','ابدأ التمرين','go')}${B('share','انسخ للواتساب')}<a class="btn" href="#workout" style="background:#ffffff26;color:#fff">${a?'التفاصيل':'غيّر التمرين'}</a></div></div>
  <figure>${lead?barbell(g):`<div class="map">${['front','back'].map(s=>bodyMap(s,m=>ms.has(m)?'#ffd21f':'#8fa3f5','#4a68e8')).join('')}</div>`}</figure></section>
  <section class="sec"><dl class="facts">
  ${fact('السعرات المتبقية اليوم',N(Math.abs(left),0),left<0?'فوق الهدف':`من ${N(t.k,0)}`)}
@@ -145,7 +145,7 @@ V.workout=()=>{
  if(S.active)return activeView();
  const p=program(),d=nextDay();
  return`<section class="band"><div class="headline"><div style="display:grid;gap:10px"><h1>التمارين</h1><p>برنامجك «${p.name}»، والتالي ${d.name}.</p></div><div class="row">${B('startDay','ابدأ '+d.name,'go')}${B('startEmpty','تمرين فارغ')}</div></div></section>
- <section class="sec"><h2>${esc(p.name)}</h2><div class="cards">${p.days.map((x,i)=>`<article class="card"${i==S.program.day%p.days.length?' aria-current="true"':''}><h3>${x.name}</h3><ul class="day">${x.ex.map(([id,c,lo,hi])=>`<li><button type="button" data-a="exInfo" data-id="${id}">${pic(id)}<span>${EX[id].ar}<br><span class="s"><bdi dir="ltr">${c} × ${lo}-${hi}</bdi>${EX[id].unit?' ثانية':''}</span></span></button></li>`).join('')}</ul>${B('startDay','ابدأ هذا اليوم','pri',{day:i})}</article>`).join('')}</div>
+ <section class="sec"><h2>${esc(p.name)}</h2><div class="cards">${p.days.map((x,i)=>`<article class="card"${i==S.program.day%p.days.length?' aria-current="true"':''}><h3>${x.name}</h3><ul class="day">${x.ex.map(([id,c,lo,hi])=>`<li><button type="button" data-a="exInfo" data-id="${id}">${pic(id)}<span>${EX[id].ar}<br><span class="s"><bdi dir="ltr">${c} × ${lo}-${hi}</bdi>${EX[id].unit?' ثانية':''}</span></span></button></li>`).join('')}</ul><div class="row">${B('startDay','ابدأ هذا اليوم','pri',{day:i})}${B('share','نسخ','',{day:i})}</div></article>`).join('')}</div>
  ${S.templates.length?`<h2>قوالبي</h2><ul class="list">${S.templates.map(t=>`<li><div><b>${esc(t.name)}</b><br><span class="s">${t.ex.map(e=>EX[e[0]].ar).join('، ')}</span></div><div class="row">${B('startTpl','ابدأ','pri',{id:t.id})}${B('rm','حذف','del',{list:'templates',id:t.id})}</div></li>`).join('')}</ul>`:''}</section>
  <section class="sec tint"><h2>غيّر البرنامج</h2><div class="cards">${PROGRAMS.map(x=>`<article class="card"${x==p?' aria-current="true"':''}><h3>${x.name}</h3><span class="s">${x.level}</span><p>${x.about}</p>${x==p?'<b>برنامجك الحالي</b>':B('program','اختر','pri',{id:x.id})}</article>`).join('')}</div></section>
  <section class="sec two"><div><h2>حجم التدريب الأسبوعي (كجم)</h2>${S.workouts.length?chart(columns(weeks(S.workouts,vol),{unit:'كجم'}),'حجم التدريب لكل أسبوع'):empty('يظهر بعد أول تمرين: مجموع الوزن × التكرار كل أسبوع.')}
@@ -158,7 +158,7 @@ const norm=s=>s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').repl
 const libList=act=>{const q=norm(U.q),r=EXERCISES.filter(e=>(!U.muscle||e.m==U.muscle)&&norm(e.ar+' '+e.en+' '+EQUIP[e.eq]+' '+MUSCLES[e.m]).includes(q));if(r.length&&act=='exInfo')return`<ul class="exs">${r.map(e=>`<li><button type="button" data-a="exInfo" data-id="${e.id}"><span class="pair">${pic(e.id,'a')}${pic(e.id)}</span><b>${e.ar}</b><span class="s">${MUSCLES[e.m]}، ${EQUIP[e.eq]}</span></button></li>`).join('')}</ul>`;return r.length?`<ul class="list">${r.map(e=>`<li>${pic(e.id,'b','th')}<div><b>${e.ar}</b> <span class="s"><bdi>${e.en}</bdi></span><br><span class="s">${MUSCLES[e.m]}، ${EQUIP[e.eq]}</span></div>${B(act,act=='addEx'?'أضف':'الشرح','',{id:e.id})}</li>`).join('')}</ul>`:empty('لا نتيجة. جرّب اسمًا آخر أو اختر «الكل».')};
 
 function activeView(){const a=S.active;
- return`<section class="band"><div class="headline"><div style="display:grid;gap:8px"><label style="color:#dbe2ff">اسم التمرين<input id="wname" value="${esc(a.name)}" maxlength="60" style="font-size:22px;font-weight:700"></label><p>${a.edit?'تعديل تمرين '+day(a.date):`بدأ منذ <bdi id="clock">${elapsed()}</bdi>`}، <span id="prog">${progress()}</span></p></div><div class="row">${B('finish',a.edit?'احفظ التعديل':'أنهِ التمرين','go')}${B('cancelW',a.edit?'إلغاء التعديل':'تجاهل')}</div></div></section>
+ return`<section class="band"><div class="headline"><div style="display:grid;gap:8px"><label style="color:#dbe2ff">اسم التمرين<input id="wname" value="${esc(a.name)}" maxlength="60" style="font-size:22px;font-weight:700"></label><p>${a.edit?'تعديل تمرين '+day(a.date):`بدأ منذ <bdi id="clock">${elapsed()}</bdi>`}، <span id="prog">${progress()}</span></p></div><div class="row">${B('finish',a.edit?'احفظ التعديل':'أنهِ التمرين','go')}${a.edit?'':B('share','انسخ للواتساب')}${B('cancelW',a.edit?'إلغاء التعديل':'تجاهل')}</div></div></section>
  <section class="sec">${a.ex.map(exBlock).join('')||empty('أضف أول تمرين لتبدأ.')}<div>${B('pickEx','أضف تمرينًا','pri')}</div></section>`}
 const elapsed=()=>{const m=Math.floor((Date.now()-S.active.start)/6e4);return m<60?`${m} دقيقة`:`${Math.floor(m/60)}:${String(m%60).padStart(2,0)} ساعة`};
 const progress=()=>`المجموعات ${N(nsets(S.active))} من ${N(sum(S.active.ex,e=>e.sets.length))}، ${N(vol(S.active),0)} كجم`;
@@ -239,8 +239,26 @@ A.finish=()=>{const a=S.active,ex=a.ex.map(e=>({id:e.id,lo:e.lo,hi:e.hi,sets:don
  if(!ex.length)return toast('علّم مجموعة واحدة على الأقل بعلامة ✓ ثم أنهِ التمرين');
  const prs=ex.map(e=>[e,best(e),record(e.id,a.id)]).filter(([,b,o])=>b>o+.01&&o),w={id:a.id,date:a.date,name:a.name.trim()||'تمرين',min:a.edit?a.min:Math.max(1,Math.round((Date.now()-a.start)/6e4)),ex},left=sum(a.ex,e=>e.sets.length)-nsets(a);
  S.workouts=S.workouts.filter(x=>x.id!=a.id).concat(w).sort(by);if(a.prog&&!a.edit)S.program.day++;S.active=null;stopRest();save();render();scrollTo(0,0);
- open(`<div>${head(a.edit?'حُفظ التعديل':'أحسنت، اكتمل التمرين')}<dl class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))">${fact('المدة',N(w.min,0),'دقيقة')}${fact('المجموعات',N(nsets(w)),left?`تُركت ${N(left)}`:'كلها')}${fact('الحجم',N(vol(w),0),'كجم')}</dl>${prs.length?`<h3>أرقام قياسية جديدة</h3><ul class="list">${prs.map(([e,b,o])=>`<li><div>${EX[e.id].ar}</div><b>${N(b)} كجم</b><span class="s">كان ${N(o)}</span></li>`).join('')}</ul><p class="s">1RM تقديري.</p>`:''}<div class="row">${B('close','تم','pri')}${B('saveTpl','احفظه كقالب','',{id:w.id})}</div></div>`)};
-A.viewW=d=>{const w=S.workouts.find(w=>w.id==d.id);open(`<div>${head(esc(w.name))}<p class="s">${day(w.date)}، ${N(w.min,0)} دقيقة، ${N(vol(w),0)} كجم</p><ul class="list">${w.ex.map(e=>`<li><div><b>${EX[e.id].ar}</b><br>${done(e).map(s=>`<bdi dir="ltr">${s.w?num(s.w,2)+' × ':''}${s.r}</bdi>`).join('، ')}</div></li>`).join('')}</ul><div class="row">${B('repeatW','كرّر التمرين','pri',{id:w.id})}${B('editW','تعديل','',{id:w.id})}${B('saveTpl','احفظه كقالب','',{id:w.id})}${B('rm','حذف','del',{list:'workouts',id:w.id})}</div></div>`)};
+ open(`<div>${head(a.edit?'حُفظ التعديل':'أحسنت، اكتمل التمرين')}<dl class="facts" style="grid-template-columns:repeat(3,minmax(0,1fr))">${fact('المدة',N(w.min,0),'دقيقة')}${fact('المجموعات',N(nsets(w)),left?`تُركت ${N(left)}`:'كلها')}${fact('الحجم',N(vol(w),0),'كجم')}</dl>${prs.length?`<h3>أرقام قياسية جديدة</h3><ul class="list">${prs.map(([e,b,o])=>`<li><div>${EX[e.id].ar}</div><b>${N(b)} كجم</b><span class="s">كان ${N(o)}</span></li>`).join('')}</ul><p class="s">1RM تقديري.</p>`:''}<div class="row">${B('close','تم','pri')}${B('share','انسخ للواتساب','',{id:w.id})}${B('saveTpl','احفظه كقالب','',{id:w.id})}</div></div>`)};
+A.viewW=d=>{const w=S.workouts.find(w=>w.id==d.id);open(`<div>${head(esc(w.name))}<p class="s">${day(w.date)}، ${N(w.min,0)} دقيقة، ${N(vol(w),0)} كجم</p><ul class="list">${w.ex.map(e=>`<li><div><b>${EX[e.id].ar}</b><br>${done(e).map(s=>`<bdi dir="ltr">${s.w?num(s.w,2)+' × ':''}${s.r}</bdi>`).join('، ')}</div></li>`).join('')}</ul><div class="row">${B('repeatW','كرّر التمرين','pri',{id:w.id})}${B('editW','تعديل','',{id:w.id})}${B('share','انسخ للواتساب','',{id:w.id})}${B('saveTpl','احفظه كقالب','',{id:w.id})}${B('rm','حذف','del',{list:'workouts',id:w.id})}</div></div>`)};
+/* نص واتساب: *عريض*، والأرقام بالكلمات لا بالرموز كي لا ينقلب ترتيبها داخل النص العربي */
+const plain=h=>h.replace(/<[^>]*>/g,'');
+const repsN=(n,u)=>plain(u?count(n,'ثانية واحدة','ثانيتان','ثوانٍ','ثانية'):count(n,'تكرار واحد','تكراران','تكرارات','تكرارًا'));
+const kgT=w=>+w?`${num(w,2)} كجم`:'';
+function planText(name,date,ex){return`*${name}*\n${date}\n\n`+ex.map(([id,c,lo,hi,w],i)=>{const x=EX[id];return`${i+1}. *${x.ar}*\n${[plain(setsN(c)),hi?`من ${lo} إلى ${repsN(hi,x.unit)}`:'',kgT(w)].filter(Boolean).join('، ')}`}).join('\n\n')}
+function doneText(w){return`*${w.name}*\n${dLong.format(at(w.date))}، المدة ${num(w.min,0)} دقيقة\n\n`+w.ex.map((e,i)=>{const x=EX[e.id],g=[];done(e).forEach(s=>{const l=g.at(-1);l&&l.w==s.w&&l.r==s.r?l.n++:g.push({w:s.w,r:s.r,n:1})});
+ return`${i+1}. *${x.ar}*\n${g.map(s=>`${plain(setsN(s.n))}: ${[kgT(s.w),repsN(s.r,x.unit)].filter(Boolean).join('، ')}`).join('\n')}`}).join('\n\n')+(vol(w)?`\n\nالحجم الكلي: ${num(vol(w),0)} كجم`:'')}
+// بلا يوم أو معرّف: التمرين الجاري، ثم ما أُنجز اليوم، ثم التمرين القادم
+A.share=d=>{const p=program(),a=S.active,today=dLong.format(new Date),plan=x=>planText(x.name,today,x.ex.map(e=>[...e,suggest(e[0],e[2],e[3]).w])),fin=S.workouts.filter(w=>w.date==iso()).at(-1),opts=[];
+ if(d.id)opts.push(['','',doneText(S.workouts.find(w=>w.id==d.id))]);
+ else if(d.day!=null)opts.push(['','',plan(p.days[d.day])]);
+ else if(a&&!a.edit)opts.push(['','',planText(a.name,today,a.ex.map(e=>[e.id,e.sets.length,e.lo,e.hi,Math.max(0,...e.sets.map(s=>+s.w||0))]))]);
+ else{if(fin)opts.push(['done','ما أنجزته اليوم',doneText(fin)]);opts.push(['plan','التمرين القادم',plan(nextDay())])}
+ U.share=opts;open(`<div>${head('انسخ التمرين للواتساب')}${opts.length>1?chips('shareTab',opts.map(o=>[o[0],o[1]]),opts[0][0]):''}<label>يمكنك تعديل النص قبل نسخه<textarea id="stext" rows="11" dir="rtl">${esc(opts[0][2])}</textarea></label><div class="row">${B('shareCopy','انسخ النص','pri')}<a class="btn" id="wa" target="_blank" rel="noopener">افتح واتساب</a></div></div>`);waLink()};
+const waLink=()=>$('#wa').href='https://wa.me/?text='+encodeURIComponent($('#stext').value);
+A.shareTab=(d,el)=>{$('#stext').value=U.share.find(o=>o[0]==d.v)[2];el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b==el));waLink()};
+A.shareCopy=(d,el)=>{const t=$('#stext'),ok=()=>{el.textContent='تم النسخ ✓';setTimeout(()=>el.isConnected&&(el.textContent='انسخ النص'),2500)};
+ const old=()=>{t.focus();t.select();document.execCommand('copy')?ok():el.textContent='النص محدد، انسخه يدويًا'};navigator.clipboard?navigator.clipboard.writeText(t.value).then(ok,old):old()};
 const busy=()=>S.active&&(toast('أنهِ التمرين الجاري أولًا'),close(),go('workout'),true);
 A.repeatW=d=>{if(busy())return;const w=S.workouts.find(w=>w.id==d.id);close();begin(w.name,w.ex.map(e=>[e.id,e.sets.length,e.lo,e.hi]))};
 A.editW=d=>{if(busy())return;const w=structuredClone(S.workouts.find(w=>w.id==d.id));delete w.demo;S.active={...w,edit:true,start:Date.now()};save();close();go('workout')};
@@ -322,6 +340,7 @@ document.addEventListener('input',e=>{const t=e.target;
  else if(t.dataset.q){U.q=t.value;t.closest('dialog,section').querySelector('#lib').innerHTML=libList(t.dataset.q)}
  else if(t.id=='fq'){U.fq=t.value;$('#flist').innerHTML=foodList()}
  else if(t.id=='f-g'&&$('#fsum'))fsum();
+ else if(t.id=='stext')waLink();
  else if('calc'in t.dataset)calc()});
 addEventListener('hashchange',()=>{U.limit=8;U.q='';U.muscle='';if(route()=='food')U.date=iso();if($('#dlg').open)close();render();scrollTo(0,0)});
 // نافذتان مفتوحتان: خذ آخر حفظ
