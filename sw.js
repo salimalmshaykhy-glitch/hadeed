@@ -1,5 +1,5 @@
 // الشبكة أولًا، والنسخة المخزنة عند انقطاع الإنترنت
-const C='hadeed-6',FILES=['./','index.html','style.css','data.js','calc.js','app.js','manifest.webmanifest','icon-192.png'];
+const C='hadeed-7',FILES=['./','index.html','style.css','data.js','calc.js','app.js','manifest.webmanifest','icon-192.png'];
 // ملفات المجسم والصور تُخزَّن بعد الأساسيات ولا يوقف فشلها التثبيت
 importScripts('data.js');
 const EXTRA=['vendor/three.min.js','body3d.js','poses.js','figure.js',...EXERCISES.filter(e=>e.v3).flatMap(e=>[`img/${e.id}-a.webp`,`img/${e.id}-b.webp`])];

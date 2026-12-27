@@ -20,11 +20,21 @@ const Calc = {
   k=Math.round(k/10)*10;
   const pr=Math.round(kg*(minor?1.6:p.goal=='cut'?2.2:1.8)),f=Math.round(Math.max(kg*.8,k*.2/9));
   return{bmr,tdee,k,p:pr,f,c:Math.max(0,Math.round((k-pr*4-f*9)/4)),minor}},
- // الجري والمشي بمعادلات ACSM، والباقي MET × الوزن
- cardioKcal(type,min,km,kg){
-  let met=CARDIO[type][1];
-  if(km&&min){const v=km*1000/min;if(type=='run')met=(.2*v+3.5)/3.5;if(type=='walk')met=(.1*v+3.5)/3.5}
-  return Math.round(met*3.5*kg/200*min)},
+ // الجري والمشي والدراجة مع المسافة تُحسب من السرعة، لا من الجهد المختار
+ bySpeed:(type,min,km)=>!!(km&&min&&/^(run|walk|bike)$/.test(type)),
+ // رقم الجهد: الجري والمشي بمعادلات ACSM على أرض مستوية، والدراجة من فئة السرعة، والباقي من الجهد (المتوسط إن لم يُحدد)
+ met(type,min,km,lvl){const c=CARDIO[type];if(!c)return 0;
+  if(Calc.bySpeed(type,min,km)){const v=km*1000/min;return type=='run'?(.2*v+3.5)/3.5:type=='walk'?(.1*v+3.5)/3.5:BIKE.find(b=>v*.06<b[0])[1]}
+  return c.lv[Calc.lvl(type,lvl)][0]},
+ // الجهد المستعمل فعلًا: المختار إن ذكره المرجع لهذا النوع، وإلا المتوسط، وإلا المتاح
+ lvl(type,l){const v=CARDIO[type].lv;return v[l]?+l:v[1]?1:v.findIndex(Boolean)},
+ // فئة الشدة عند منظمة الصحة العالمية
+ band:m=>m>=6?'عالية':m>=3?'متوسطة':'خفيفة',
+ // سعرات إجمالية تشمل ما يحرقه الجسم في الراحة، وهو MET واحد
+ cardioKcal:(type,min,km,kg,lvl)=>Math.round(Calc.met(type,min,km,lvl)*3.5*kg/200*min),
+ restKcal:(min,kg)=>Math.round(3.5*kg/200*min),
+ // دقائق هدف منظمة الصحة العالمية: 6 MET فأكثر بدقيقتين، ومن 3 إلى أقل من 6 بدقيقة، وأقل من 3 لا تُحتسب
+ who(c){const m=Calc.met(c.type,c.min,c.km,c.lvl);return m>=6?c.min*2:m>=3?+c.min:0},
  // متوسط متحرك أسّي يراعي الأيام الفائتة
  trend(pts){let t=null,pd;return pts.map(p=>{const gap=pd?Math.max(1,(p.t-pd)/864e5):1;t=t==null?p.v:t+(p.v-t)*(1-.88**gap);pd=p.t;return{t:p.t,v:t}})},
  // ميل الانحدار الخطي بالكيلو في الأسبوع لآخر 28 يومًا

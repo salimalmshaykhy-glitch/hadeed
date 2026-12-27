@@ -110,3 +110,8 @@ label[hidden]{display:none}
 .srr input{flex:none;width:56px;min-height:38px;padding:4px;text-align:center}
 .pex .col{display:grid}.pex .col button{min-height:34px;padding:4px 6px}
 .card.add{display:grid;place-content:center;min-height:120px;background:none;border:1.5px dashed var(--line)}
+/* الكارديو: تنبيه السلامة والأنواع */
+.warn{padding:12px 16px;border-radius:12px;background:light-dark(#fff5cf,#2f2808);border-inline-start:4px solid var(--key);color:var(--ink);font-size:15px}
+.ctypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px 28px;margin-top:14px}
+.ctypes>div{display:grid;gap:4px;align-content:start}
+.ref{margin-top:20px}
