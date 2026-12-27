@@ -245,18 +245,21 @@ A.viewW=d=>{const w=S.workouts.find(w=>w.id==d.id);open(`<div>${head(esc(w.name)
 const plain=h=>h.replace(/<[^>]*>/g,'');
 const repsN=(n,u)=>plain(u?count(n,'ثانية واحدة','ثانيتان','ثوانٍ','ثانية'):count(n,'تكرار واحد','تكراران','تكرارات','تكرارًا'));
 const kgT=w=>+w?`${num(w,2)} كجم`:'';
-function planText(name,date,ex){return`*${name}*\n${date}\n\n`+ex.map(([id,c,lo,hi,w],i)=>{const x=EX[id];return`${i+1}. *${x.ar}*\n${[plain(setsN(c)),hi?`من ${lo} إلى ${repsN(hi,x.unit)}`:'',kgT(w)].filter(Boolean).join('، ')}`}).join('\n\n')}
-function doneText(w){return`*${w.name}*\n${dLong.format(at(w.date))}، المدة ${num(w.min,0)} دقيقة\n\n`+w.ex.map((e,i)=>{const x=EX[e.id],g=[];done(e).forEach(s=>{const l=g.at(-1);l&&l.w==s.w&&l.r==s.r?l.n++:g.push({w:s.w,r:s.r,n:1})});
+const namesText=(name,date,ids)=>`*${name}*\n${date}\n\n`+ids.map((id,i)=>`${i+1}. ${EX[id].ar}`).join('\n');
+function planText(name,date,ex){if(S.shareNames)return namesText(name,date,ex.map(e=>e[0]));return`*${name}*\n${date}\n\n`+ex.map(([id,c,lo,hi,w],i)=>{const x=EX[id];return`${i+1}. *${x.ar}*\n${[plain(setsN(c)),hi?`من ${lo} إلى ${repsN(hi,x.unit)}`:'',kgT(w)].filter(Boolean).join('، ')}`}).join('\n\n')}
+function doneText(w){if(S.shareNames)return namesText(w.name,dLong.format(at(w.date)),w.ex.map(e=>e.id));return`*${w.name}*\n${dLong.format(at(w.date))}، المدة ${num(w.min,0)} دقيقة\n\n`+w.ex.map((e,i)=>{const x=EX[e.id],g=[];done(e).forEach(s=>{const l=g.at(-1);l&&l.w==s.w&&l.r==s.r?l.n++:g.push({w:s.w,r:s.r,n:1})});
  return`${i+1}. *${x.ar}*\n${g.map(s=>`${plain(setsN(s.n))}: ${[kgT(s.w),repsN(s.r,x.unit)].filter(Boolean).join('، ')}`).join('\n')}`}).join('\n\n')+(vol(w)?`\n\nالحجم الكلي: ${num(vol(w),0)} كجم`:'')}
 // بلا يوم أو معرّف: التمرين الجاري، ثم ما أُنجز اليوم، ثم التمرين القادم
 A.share=d=>{const p=program(),a=S.active,today=dLong.format(new Date),plan=x=>planText(x.name,today,x.ex.map(e=>[...e,suggest(e[0],e[2],e[3]).w])),fin=S.workouts.filter(w=>w.date==iso()).at(-1),opts=[];
- if(d.id)opts.push(['','',doneText(S.workouts.find(w=>w.id==d.id))]);
- else if(d.day!=null)opts.push(['','',plan(p.days[d.day])]);
- else if(a&&!a.edit)opts.push(['','',planText(a.name,today,a.ex.map(e=>[e.id,e.sets.length,e.lo,e.hi,Math.max(0,...e.sets.map(s=>+s.w||0))]))]);
- else{if(fin)opts.push(['done','ما أنجزته اليوم',doneText(fin)]);opts.push(['plan','التمرين القادم',plan(nextDay())])}
- U.share=opts;open(`<div>${head('انسخ التمرين للواتساب')}${opts.length>1?chips('shareTab',opts.map(o=>[o[0],o[1]]),opts[0][0]):''}<label>يمكنك تعديل النص قبل نسخه<textarea id="stext" rows="11" dir="rtl">${esc(opts[0][2])}</textarea></label><div class="row">${B('shareCopy','انسخ النص','pri')}<a class="btn" id="wa" target="_blank" rel="noopener">افتح واتساب</a></div></div>`);waLink()};
+ if(d.id)opts.push(['','',()=>doneText(S.workouts.find(w=>w.id==d.id))]);
+ else if(d.day!=null)opts.push(['','',()=>plan(p.days[d.day])]);
+ else if(a&&!a.edit)opts.push(['','',()=>planText(a.name,today,a.ex.map(e=>[e.id,e.sets.length,e.lo,e.hi,Math.max(0,...e.sets.map(s=>+s.w||0))]))]);
+ else{if(fin)opts.push(['done','ما أنجزته اليوم',()=>doneText(fin)]);opts.push(['plan','التمرين القادم',()=>plan(nextDay())])}
+ U.share=opts;U.tab=opts[0][0];open(`<div>${head('انسخ التمرين للواتساب')}${opts.length>1?chips('shareTab',opts.map(o=>[o[0],o[1]]),opts[0][0]):''}${chips('shareMode',[['','كل التفاصيل'],['1','الأسماء فقط']],S.shareNames?'1':'')}<label>يمكنك تعديل النص قبل نسخه<textarea id="stext" rows="11" dir="rtl">${esc(opts[0][2]())}</textarea></label><div class="row">${B('shareCopy','انسخ النص','pri')}<a class="btn" id="wa" target="_blank" rel="noopener">افتح واتساب</a></div></div>`);waLink()};
 const waLink=()=>$('#wa').href='https://wa.me/?text='+encodeURIComponent($('#stext').value);
-A.shareTab=(d,el)=>{$('#stext').value=U.share.find(o=>o[0]==d.v)[2];el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b==el));waLink()};
+const shareText=el=>{$('#stext').value=U.share.find(o=>o[0]==U.tab)[2]();el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b==el));waLink()};
+A.shareTab=(d,el)=>{U.tab=d.v;shareText(el)};
+A.shareMode=(d,el)=>{S.shareNames=!!d.v;save();shareText(el)};
 A.shareCopy=(d,el)=>{const t=$('#stext'),ok=()=>{el.textContent='تم النسخ ✓';setTimeout(()=>el.isConnected&&(el.textContent='انسخ النص'),2500)};
  const old=()=>{t.focus();t.select();document.execCommand('copy')?ok():el.textContent='النص محدد، انسخه يدويًا'};navigator.clipboard?navigator.clipboard.writeText(t.value).then(ok,old):old()};
 const busy=()=>S.active&&(toast('أنهِ التمرين الجاري أولًا'),close(),go('workout'),true);
