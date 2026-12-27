@@ -10,7 +10,10 @@ const Figure=(()=>{
  geo.setAttribute('skinIndex',new T.BufferAttribute(bi,4));geo.setAttribute('skinWeight',new T.BufferAttribute(bw,4,true));geo.setAttribute('color',new T.BufferAttribute(col,3));geo.setIndex(new T.BufferAttribute(idx,1));
  const lin=h=>{const c=new T.Color(h);return[c.r,c.g,c.b]},SKIN=lin('#d5d9ea'),SHORT=lin('#171c42'),SHOE=lin('#11142a'),HOT=lin('#f0213f'),WARM=lin('#ff9a86');
  function paint(ex){const a=BODY3D.muscles.indexOf(ex.m),b=ex.sec.map(m=>BODY3D.muscles.indexOf(m));
-  for(let i=0;i<nv;i++){const k=kind[i],shoe=k>=128,w=(k&127)/127,m=mus[i*2],hit=m==a?HOT:b.includes(m)?WARM:0,h=hit?mus[i*2+1]/255:0;
+  const pos=geo.attributes.position.array,rear=ex.part=='rear';
+  for(let i=0;i<nv;i++){const k=kind[i],shoe=k>=128,w=(k&127)/127,m=mus[i*2],hit=m==a?HOT:b.includes(m)?WARM:0;let h=hit?mus[i*2+1]/255:0;
+   // الكتف الخلفي: يُلوَّن الجزء الخلفي من الدالية فقط
+   if(rear&&m==a)h*=Math.max(0,Math.min(1,(.025-pos[i*3+2])/.035));
    for(let j=0;j<3;j++){let c=SKIN[j]+((shoe?SHOE:SHORT)[j]-SKIN[j])*w;if(h)c+=(hit[j]-c)*h;col[i*3+j]=c}}
   geo.attributes.color.needsUpdate=true}
  /* ── العظام ── */
@@ -31,16 +34,24 @@ const Figure=(()=>{
  const mixN=(a=0,b=0,t)=>a+(b-a)*t,mixV=(a,b,t)=>V(...a.map((v,i)=>v+(b[i]-v)*t));
  function arc(a,b,t,c){if(!c)return mixV(a,b,t);const o=V(...c),u=V(...a).sub(o),v=V(...b).sub(o),lu=u.length(),lv=v.length(),q=new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(u.normalize(),v.normalize()),t);return u.applyQuaternion(q).multiplyScalar(mixN(lu,lv,t)).add(o)}
  const inv=a=>a&&[-a[0],a[1],a[2]];
- function solve(P,t){const{A,B}=P,J={miss:0},ti=mixN(A.t,B.t,t),c=mixN(A.c,B.c,t),pc=V(0,mixN(A.p[0],B.p[0],t),mixN(A.p[1],B.p[1],t)),s=mixN(A.s,B.s,t),R0=rx(ti),R1=rx(ti+c/2),R2_=rx(ti+c),neck=mixN(A.n,B.n,t);
-  const at=(R,o,x,y,z)=>V(x,y,z).applyMatrix4(R).add(o),r0=V(0,.96,0),ab0=V(0,1.04,0),ch0=V(0,1.2,0),nk0=V(0,1.46,-.015),hd0=V(0,1.56,0);
-  const ab=at(R0,pc,0,.08,0),ch=at(R1,ab,0,.16,0),nk=at(R2_,ch,0,.26,-.015),Rn=rx(ti+c+neck/2),hd=at(Rn,nk,0,.1,.015);
+ const at=(R,o,x,y,z)=>V(x,y,z).applyMatrix4(R).add(o);
+ // tw نافذة زمنية لمفتاح: tw:{t:[.3,1]} يبقي ميل الجذع ثابتًا حتى 30% من الحركة ثم ينتقل بسلاسة
+ const tw=(P,k,t)=>{const w=P.tw&&P.tw[k];if(!w)return t;const x=Math.max(0,Math.min(1,(t-w[0])/(w[1]-w[0])));return x*x*(3-2*x)};
+ function torso(P,t){const{A,B}=P,pv=P.pv&&V(0,...P.pv),ti=mixN(A.t,B.t,tw(P,'t',t)),c=mixN(A.c,B.c,tw(P,'c',t)),pc=V(0,mixN(A.p[0],B.p[0],tw(P,'py',t)),mixN(A.p[1],B.p[1],tw(P,'pz',t))),s=mixN(A.s,B.s,tw(P,'s',t));if(pv)pc.copy(V(0,A.p[0],A.p[1]).sub(pv).applyMatrix4(rx(ti-A.t)).add(pv));const R0=rx(ti),R1=rx(ti+c/2),R2_=rx(ti+c),ab=at(R0,pc,0,.08,0),ch=at(R1,ab,0,.16,0);return{ti,c,pc,s,R0,R1,R2_,ab,ch}}
+ // hang: القبضة تتدلى من الكتف بإزاحة تنتقل من البداية إلى النهاية، فتبقى الذراع مستقيمة طوال الحركة
+ const shAt=(P,t,g)=>{const q=torso(P,t);return at(q.R2_,q.ch,SH.x*g,SH.y-1.2+q.s,0)};
+ function hangOff(P,S,g,ha,hb){const c=P._hang||(P._hang={});return c[S]||(c[S]=[V(...ha).sub(shAt(P,0,g)).toArray(),V(...hb).sub(shAt(P,1,g)).toArray()])}
+ function solve(P,t){const{A,B}=P,J={miss:0,u:t},{ti,c,pc,s,R0,R1,R2_,ab,ch}=torso(P,t),neck=mixN(A.n,B.n,tw(P,'n',t));
+  const r0=V(0,.96,0),ab0=V(0,1.04,0),ch0=V(0,1.2,0),nk0=V(0,1.46,-.015),hd0=V(0,1.56,0);
+  const nk=at(R2_,ch,0,.26,-.015),Rn=rx(ti+c+neck/2),hd=at(Rn,nk,0,.1,.015);
   set('pelvis',about(R0,r0,pc));set('abd',about(R1,ab0,ab));set('chest',about(R2_,ch0,ch));set('neck',about(Rn,nk0,nk));set('head',about(rx(ti+c+neck),hd0,hd));
   Object.assign(J,{pelvis:pc,chest:ch,head:at(rx(ti+c+neck),hd,0,.11,0),Rc:R2_,tilt:ti});
   const Qc=new T.Quaternion().setFromRotationMatrix(R2_),Qi=Qc.clone().invert();
   for(const[S,g]of[['L',1],['R',-1]]){const r=S=='R',get=(o,k)=>r?(o[k+'r']??(k=='a'||k=='w'?o[k]:inv(o[k]))):o[k];
    // الذراع
-   const loc=r?inv(A.hl):A.hl,ha=get(A,'h'),hb=get(B,'h'),cen=P.arc&&(r?inv(P.arc):P.arc),grip=loc?at(R2_,ch,loc[0],loc[1]-.24,loc[2]):arc(ha,hb,t,cen);
-   const sh0=at(R2_,ch,SH.x*g,SH.y-1.2+s,0),dir=grip.clone().sub(sh0).normalize().applyQuaternion(Qi),lift=.05*Math.max(0,dir.y),sh=at(R2_,ch,(SH.x-lift*.5)*g,SH.y-1.2+s+lift,dir.z>0?dir.z*.025:0);
+   const loc=r?inv(A.hl):A.hl,ha=get(A,'h'),hb=get(B,'h'),cen=P.arc&&(r?inv(P.arc):P.arc),th=tw(P,'h',t),sh0=at(R2_,ch,SH.x*g,SH.y-1.2+s,0);
+   const grip=loc?at(R2_,ch,loc[0],loc[1]-.24,loc[2]):P.hang?sh0.clone().add(arc(...hangOff(P,S,g,ha,hb),th,[0,0,0])):arc(ha,hb,th,cen);
+   const dir=grip.clone().sub(sh0).normalize().applyQuaternion(Qi),lift=.05*Math.max(0,dir.y),sh=at(R2_,ch,(SH.x-lift*.5)*g,SH.y-1.2+s+lift,dir.z>0?dir.z*.025:0);
    const pe=mixV(get(A,'e'),get(B,'e'),t),k=ik(sh,grip,LU,LF,pe),ud=k.mid.clone().sub(sh).normalize(),fd=k.end.clone().sub(k.mid).normalize(),z=k.q.clone().negate();J.miss=Math.max(J.miss,k.miss);
    const sw=new T.Quaternion().setFromUnitVectors(V(R2*g,-R2,0),ud.clone().applyQuaternion(Qi));set('delt'+S,about(new T.Matrix4().makeRotationFromQuaternion(Qc.clone().multiply(sw)),mx(SH,g),sh));
    const Fu=frame(sh,ud,z),fz=ud.clone().negate().addScaledVector(fd,ud.dot(fd)).lengthSq()>.02?ud.clone().negate():z,Ff=frame(k.mid,fd,z.clone().lerp(z,1));
@@ -50,9 +61,9 @@ const Figure=(()=>{
    const wr=k.mid.clone().addScaledVector(fd,LF-.055),w=mixN(get(A,'w'),get(B,'w'),t),Fh=Ff.clone().setPosition(wr).multiply(rx(w));set('hand'+S,Fh.clone().multiply(REST['hand'+S]));
    J['sh'+S]=sh;J['el'+S]=k.mid;J['wr'+S]=wr;J['h'+S]=V(0,.055,0).applyMatrix4(Fh);J['fd'+S]=fd;
    // الساق
-   const hip=at(R0,pc,HIP.x*g,HIP.y-.96,0),cf=P.arcf&&(r?inv(P.arcf):P.arcf),an=arc(get(A,'f'),get(B,'f'),t,cf),kp=mixV(get(A,'k'),get(B,'k'),t),q=ik(hip,an,LT,LS,kp),td=q.mid.clone().sub(hip).normalize(),sd=q.end.clone().sub(q.mid).normalize();J.miss=Math.max(J.miss,q.miss);
+   const hip=at(R0,pc,HIP.x*g,HIP.y-.96,0),cf=P.arcf&&(r?inv(P.arcf):P.arcf),an=arc(get(A,'f'),get(B,'f'),tw(P,'f',t),cf),kp=mixV(get(A,'k'),get(B,'k'),t),q=ik(hip,an,LT,LS,kp),td=q.mid.clone().sub(hip).normalize(),sd=q.end.clone().sub(q.mid).normalize();J.miss=Math.max(J.miss,q.miss);
    const hg=V().crossVectors(td,q.q);set('thigh'+S,frame(hip,td,q.q).multiply(REST['thigh'+S]));set('shin'+S,frame(q.mid,sd,V().crossVectors(hg,sd)).multiply(REST['shin'+S]));
-   const a=mixN(get(A,'a'),get(B,'a'),t);set('foot'+S,about(rx(a).multiply(new T.Matrix4().makeRotationY(Math.abs(a)<60?.13*g:0)),mx(ANK,g),q.end));
+   const a=mixN(get(A,'a'),get(B,'a'),t);set('foot'+S,about(rx(a).multiply(new T.Matrix4().makeRotationY(Math.abs(a)<60?(P.o??.13)*g:0)),mx(ANK,g),q.end));
    J['hip'+S]=hip;J['kn'+S]=q.mid;J['an'+S]=q.end;J['sd'+S]=sd}
   return J}
  /* ── الأدوات ── */
@@ -69,7 +80,7 @@ const Figure=(()=>{
   bar(g,_,n){const b=new T.Group(),L=n<=1?1.3:1.75,i=n<=1?.4:.6;b.add(cyl(.0135,L,steel,'x'));for(const s of[-1,1]){const sl=cyl(.024,L/2-i,steel,'x');sl.position.x=s*(i+(L/2-i)/2);b.add(sl);let x=i+.03;const set=n>=3?[[.225,.05,red],[.225,.05,red]]:n>=2.5?[[.225,.05,red],[.16,.035,grn]]:n>=2?[[.225,.05,red]]:n>1?[[.18,.045,yel]]:[[.13,.035,grn]];for(const[r,w,m]of set){const p=plate(r,w,m);p.position.x=s*(x+w/2);b.add(p);x+=w+.008}const c=cyl(.036,.03,dark,'x');c.position.x=s*(x+.018);b.add(c)}g.add(b);return J=>b.position.copy(mid(J))},
   ez(g,_,plates){const b=new T.Group();b.add(cyl(.013,.95,steel,'x'));for(const s of[-1,1]){const p=plate(.12,.035,grn);p.position.x=s*.36;b.add(p)}g.add(b);return J=>b.position.copy(mid(J))},
   db(g,_,ax,only){const o=(only?[only]:['L','R']).map(S=>{const d=new T.Group();d.add(cyl(.015,.17,steel,'z'));for(const s of[-1,1]){const h=mesh(new T.CylinderGeometry(.058,.058,.075,6),dark);h.geometry.rotateX(Math.PI/2);h.position.z=s*.095;d.add(h);const c=cyl(.03,.082,yel,'z');c.position.z=s*.095;d.add(c)}g.add(d);return[S,d]});
-   return J=>o.forEach(([S,d])=>{d.position.copy(J['h'+S]);const f=J['fd'+S],a=ax=='x'?V(1,0,0):V(0,0,1);a.addScaledVector(f,-a.dot(f));if(a.lengthSq()<.05)a.set(0,1,0).addScaledVector(f,-f.y);d.quaternion.setFromUnitVectors(V(0,0,1),a.normalize())})},
+   return J=>o.forEach(([S,d])=>{d.position.copy(J['h'+S]);const f=J['fd'+S],u=J.u*J.u*(3-2*J.u),a=ax=='x'?V(1,0,0):ax=='zx'?V(u,0,1-u):V(0,0,1);a.addScaledVector(f,-a.dot(f));if(a.lengthSq()<.05)a.set(0,1,0).addScaledVector(f,-f.y);d.quaternion.setFromUnitVectors(V(0,0,1),a.normalize())})},
   bench(g){const t=rbox(.3,.09,1.22,pad,.05);t.position.set(0,.405,-.36);g.add(t);for(const z of[-.8,.1])g.add(tube([0,.03,z],[0,.37,z]),tube([-.24,.03,z],[.24,.03,z]));g.add(tube([0,.34,-.8],[0,.34,.1]))},
   incline(g,_,a){const s=rbox(.32,.09,.36,pad,.05);s.position.set(0,.4,.1);g.add(s);const b=rbox(.3,.09,.84,pad,.05),r=rx(a),c=V(0,.4,-.155).applyMatrix4(r).add(V(0,.56,0));b.position.copy(c);b.rotation.x=(90+a)*D;g.add(b);g.add(tube([0,.03,.2],[0,.36,.2]),tube([0,.03,-.6],[0,.7,-.56]),tube([0,.03,-.65],[0,.03,.25]),tube([-.24,.03,.2],[.24,.03,.2]),tube([-.26,.03,-.6],[.26,.03,-.6]))},
   seat(g,_,h){const s=rbox(.36,.08,.42,pad,.05);s.position.set(0,.435,.06);g.add(s);g.add(tube([0,.03,.06],[0,.4,.06],iron,.035),tube([-.22,.03,-.14],[.22,.03,-.14]),tube([-.22,.03,.2],[.22,.03,.2]),tube([0,.03,-.14],[0,.03,.2]));if(h){const b=rbox(.3,h-.12,.07,pad,.03);b.position.set(0,.48+h/2,-.165);g.add(b);g.add(tube([0,.4,-.2],[0,.48+h*.8,-.23]),tube([0,.4,-.2],[0,.4,.06]))}},
@@ -105,7 +116,7 @@ const Figure=(()=>{
  const ring=new T.Mesh(new T.RingGeometry(1.55,1.575,72),new T.MeshBasicMaterial({color:'#ffd21f'}));ring.rotation.x=-Math.PI/2;ring.position.y=.001;scene.add(ring,body);
  let ren,gear=new T.Group(),ups=[],P,t=0,az=0,el=12*D,cen=V(),rad=1,clock=0,last=0,run=true,speed=1,raf=0,host;scene.add(gear);
  function load(ex){P=POSES[ex.id];paint(ex);scene.remove(gear);gear.traverse(o=>o.geometry&&o.geometry.dispose());gear=new T.Group();ups=(P.g||[]).map(([k,...a])=>[k,a,G[k](gear,0,...a)]).filter(x=>x[2]);scene.add(gear);az=(P.v??35)*D;el=11*D;clock=0;
-  const b=new T.Box3();for(const q of[0,.5,1]){const J=solve(P,q);for(const k in J)if(J[k]?.isVector3&&!/^fd|^sd/.test(k))b.expandByPoint(J[k])}b.expandByScalar(.13);if((P.g||[]).some(g=>g[0]=='bar'))b.expandByVector(V(.38,0,0));b.min.y=Math.min(b.min.y,0);b.getCenter(cen);rad=b;pose(0)}
+  const b=new T.Box3();for(const q of[0,.5,1]){const J=solve(P,q);for(const k in J)if(J[k]?.isVector3&&!/^fd|^sd/.test(k))b.expandByPoint(J[k])}(P.bx||[]).forEach(p=>b.expandByPoint(V(...p)));b.expandByScalar(.13);if((P.g||[]).some(g=>g[0]=='bar'))b.expandByVector(V(.38,0,0));b.min.y=Math.min(b.min.y,0);b.getCenter(cen);rad=b;pose(0)}
  function pose(v){t=v;const J=solve(P,v);let cab;const c=ups.find(u=>u[0]=='cable'||u[0]=='pulley');if(c)cab=c[0]=='cable'?V(...c[1][0]):V(0,c[1][0]-.05,c[1][1]);for(const u of ups)u[2](J,cab);return J}
  function view(){const a=cam.aspect,dir=V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)),r=V().crossVectors(UP,dir).normalize(),u=V().crossVectors(dir,r),tv=Math.tan(cam.fov/2*D);let d=0;
   for(let i=0;i<8;i++){const q=V(i&1?rad.max.x:rad.min.x,i&2?rad.max.y:rad.min.y,i&4?rad.max.z:rad.min.z).sub(cen);d=Math.max(d,q.dot(dir)+Math.max(Math.abs(q.dot(u))/tv,Math.abs(q.dot(r))/(tv*a)))}
@@ -115,12 +126,33 @@ const Figure=(()=>{
  // دورة: ذهاب 1.4 ث، توقف، عودة 1.4 ث، توقف
  const wave=s=>{s%=3.8;const e=x=>x*x*(3-2*x);return s<.35?0:s<1.75?e((s-.35)/1.4):s<2.3?1:s<3.7?1-e((s-2.3)/1.4):0};
  function loop(n){if(!host?.isConnected||!host.clientWidth){raf=0;return}raf=requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1e3);last=n;if(run){clock+=dt*speed;pose(wave(clock))}draw()}
+ // سهم اتجاه الحركة للصور الثابتة: مسار أكثر نقطة تتحرك (أو P.aw)، في الطرف الأقرب للكاميرا، مزاح إلى جانبه
+ const ONE=['chest','pelvis','head'],PICK=['h','chest','pelvis','an','head'];
+ function trail(n=28){const a=solve(P,0),b=solve(P,1),cp=cam.position,pt=(J,k)=>ONE.includes(k)?J[k]:J[k+'L'].distanceTo(cp)<J[k+'R'].distanceTo(cp)?J[k+'L']:J[k+'R'];
+  const d=PICK.map(k=>[k,pt(a,k).distanceTo(pt(b,k))]),mx=Math.max(...d.map(x=>x[1]));if(mx<.02)return null;
+  let k=P.aw||(d[0][1]>=mx*.5?'h':d.find(x=>x[1]>=mx*.85)[0]);if(!ONE.includes(k))k+=a[k+'L'].distanceTo(cp)<a[k+'R'].distanceTo(cp)?'L':'R';
+  const W=host.clientWidth,H=host.clientHeight,px=v=>{const q=v.clone().project(cam);return[(q.x+1)/2*W,(1-q.y)/2*H]};
+  const pts=[];for(let i=0;i<=n;i++)pts.push(px(solve(P,i/n)[k]));return{pts,ctr:px(a.chest.clone().lerp(a.pelvis,.5))}}
+ function arrow(x,s){const r=trail();if(!r)return;let q=r.pts.map(p=>[p[0]*s,p[1]*s]);const c=[r.ctr[0]*s,r.ctr[1]*s],a=q[0],b=q[q.length-1];
+  let dx=b[0]-a[0],dy=b[1]-a[1];const dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
+  if(Math.max(...q.map(p=>Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)))<dl*.12)q=[a,[(a[0]+b[0])/2,(a[1]+b[1])/2],b];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],sg=((m[0]-c[0])*-dy+(m[1]-c[1])*dx)>=0?1:-1;
+  // إزاحة كل نقطة على عمودها المحلي حتى لا يغطي السهم الطرف نفسه
+  q=q.map((p,i)=>{const u=q[Math.min(i+1,q.length-1)],v=q[Math.max(i-1,0)],tx=u[0]-v[0],ty=u[1]-v[1],tl=Math.hypot(tx,ty)||1;return[p[0]-ty/tl*sg*20*s,p[1]+tx/tl*sg*20*s]});
+  let L=0;for(let i=1;i<q.length;i++)L+=Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]);const min=46*s;
+  if(L<min){const e=(min-L)/2,h=q[0],t=q[q.length-1];q=[[h[0]-dx*e,h[1]-dy*e],...q,[t[0]+dx*e,t[1]+dy*e]]}
+  const t=q[q.length-1];let i=q.length-2;while(i>0&&Math.hypot(t[0]-q[i][0],t[1]-q[i][1])<10*s)i--;const ux=t[0]-q[i][0],uy=t[1]-q[i][1],ul=Math.hypot(ux,uy)||1,hx=ux/ul,hy=uy/ul,hl=15*s,hw=9*s;
+  const body=q.slice(0,-1).concat([[t[0]-hx*hl*.7,t[1]-hy*hl*.7]]),path=()=>{x.beginPath();body.forEach((p,j)=>j?x.lineTo(...p):x.moveTo(...p))},head=()=>{x.beginPath();x.moveTo(t[0]+hx*2*s,t[1]+hy*2*s);x.lineTo(t[0]-hx*hl-hy*hw,t[1]-hy*hl+hx*hw);x.lineTo(t[0]-hx*hl+hy*hw,t[1]-hy*hl-hx*hw);x.closePath()};
+  x.lineCap=x.lineJoin='round';x.strokeStyle='#0e1230';x.lineWidth=9*s;path();x.stroke();head();x.lineWidth=4*s;x.stroke();x.fillStyle='#0e1230';x.fill();
+  x.strokeStyle='#ffd21f';x.lineWidth=4.5*s;path();x.stroke();x.fillStyle='#ffd21f';head();x.fill()}
  return{
   mount(node,ex,playing){init();host=node;const c=ren.domElement;node.prepend(c);load(ex);run=playing;if(!playing)pose(.5);
    c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);let x=e.clientX,y=e.clientY;c.onpointermove=m=>{az-=(m.clientX-x)*.011;if(m.pointerType!='touch')el=Math.max(-.05,Math.min(1.2,el+(m.clientY-y)*.008));x=m.clientX;y=m.clientY}};c.onpointerup=c.onpointercancel=()=>c.onpointermove=null;
    cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop)},
   turn(d){az+=d*D},face(d){az=d*D;el=8*D},toggle(){return run=!run},slow(){return(speed=speed==1?.4:1)!=1},
   // لأداة الصور المصغرة والفحص
-  still(node,ex,v){init();host=node;node.prepend(ren.domElement);load(ex);pose(v);draw();return ren.domElement},
+  // arw: يرسم سهم اتجاه الحركة فوق الصورة ويعيد لوحة ثنائية الأبعاد
+  still(node,ex,v,arw){init();host=node;node.prepend(ren.domElement);load(ex);pose(v);draw();const g=ren.domElement;if(!arw||ex.one)return g;
+   const c=document.createElement('canvas');c.width=g.width;c.height=g.height;const x=c.getContext('2d');x.drawImage(g,0,0);arrow(x,g.width/host.clientWidth);return c},
+  joints:(id,t)=>solve(POSES[id],t),
   check:ex=>[0,.25,.5,.75,1].map(q=>solve(POSES[ex.id],q)).map(J=>({miss:+J.miss.toFixed(3),low:+Math.min(J.anL.y,J.anR.y,J.hL.y,J.hR.y,J.knL.y,J.knR.y,J.elL.y).toFixed(3)}))}
 })();

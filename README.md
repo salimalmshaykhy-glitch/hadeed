@@ -14,6 +14,6 @@
 | `app.js` | الواجهة |
 | `poses.js` و`figure.js` | وضعيات التمارين وعارضها (three.js في `vendor/`) |
 | `body3d.js` | شبكة الجسم، يولدها `node tools/build-body.js` |
-| `img/` | الصور المصغرة، يولدها `node tools/build-thumbs.js` (بعد تعديل الوضعيات) |
+| `img/` | الصور المصغرة، يولدها `node tools/build-thumbs.js` (بعد تعديل الوضعيات)، وعلى صورة البداية سهم اتجاه الحركة |
 
 عند تغيير الملفات ارفع رقم النسخة في `sw.js`.
